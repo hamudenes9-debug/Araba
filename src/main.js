@@ -1,0 +1,1002 @@
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { gunzipSync } from "fflate";
+import { CARS_CATALOG } from "./data/carsCatalog.js";
+import { TrackCollider } from "./physics/TrackCollider.js";
+import { DriftPhysics } from "./physics/DriftPhysics.js";
+import { DriftVFX } from "./vfx/DriftVFX.js";
+import { SoundEngine } from "./audio/SoundEngine.js";
+
+// --- Embedded Asset Unpacker (100% Standalone Single-HTML Support) ---
+const assetIdMap = {
+  "./models/track_meta.json": "b64-track-meta",
+  "./models/cars_meta.json": "b64-cars-meta",
+  "./models/track_physics.bin": "b64-track-phys",
+  "./models/track.glb": "b64-track-glb",
+  "./models/nissan_s15.glb": "b64-s15-glb",
+  "./models/nissan_240sx.glb": "b64-240sx-glb",
+  "./models/nissan_s14.glb": "b64-s14-glb",
+  "./models/bmw_m3_gt2.glb": "b64-bmw-glb",
+};
+
+function decodeBase64Gzip(b64Str) {
+  const clean = b64Str.trim();
+  const binStr = atob(clean);
+  const len = binStr.length;
+  const compressed = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    compressed[i] = binStr.charCodeAt(i);
+  }
+  const raw = gunzipSync(compressed);
+  return raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
+}
+
+async function loadBinaryAsset(urlPath) {
+  const domId = assetIdMap[urlPath];
+  const el = domId ? document.getElementById(domId) : null;
+  if (el && el.textContent && el.textContent.length > 8) {
+    // Yield one frame so progress bar renders smoothly before synchronous gunzip
+    await new Promise((r) => setTimeout(r, 12));
+    const ab = decodeBase64Gzip(el.textContent);
+    // Release base64 string memory once unpacked
+    el.textContent = "";
+    return ab;
+  }
+  const res = await fetch(urlPath);
+  if (!res.ok) throw new Error(`Asset yüklenemedi: ${urlPath}`);
+  return res.arrayBuffer();
+}
+
+async function loadJsonAsset(urlPath) {
+  const ab = await loadBinaryAsset(urlPath);
+  return JSON.parse(new TextDecoder().decode(new Uint8Array(ab)));
+}
+
+// --- DOM Elements ---
+const canvas = document.getElementById("game-canvas");
+const loadingScreen = document.getElementById("loading-screen");
+const loadingBar = document.getElementById("loading-bar");
+const loadingStatus = document.getElementById("loading-status");
+
+const mainMenuEl = document.getElementById("main-menu");
+const btnChoosePc = document.getElementById("btn-choose-pc");
+const btnChooseMobile = document.getElementById("btn-choose-mobile");
+const menuCarNameEl = document.getElementById("menu-car-name");
+const btnMenuCycleCar = document.getElementById("btn-menu-cycle-car");
+const menuSpawnSelect = document.getElementById("menu-spawn-select");
+
+const btnOpenMenu = document.getElementById("btn-open-menu");
+const hudCarName = document.getElementById("hud-car-name");
+const btnOpenGarage = document.getElementById("btn-open-garage");
+const btnCloseGarage = document.getElementById("btn-close-garage");
+const garageModal = document.getElementById("garage-modal");
+const garageCardsEl = document.getElementById("garage-cards");
+const paintRowEl = document.getElementById("paint-picker-row");
+const paintSwatchesEl = document.getElementById("paint-swatches");
+
+const btnAssistToggle = document.getElementById("btn-assist-toggle");
+const assistLabel = document.getElementById("assist-label");
+const btnCamera = document.getElementById("btn-camera");
+const cameraLabel = document.getElementById("camera-label");
+const btnRespawn = document.getElementById("btn-respawn");
+const btnMute = document.getElementById("btn-mute");
+const muteLabel = document.getElementById("mute-label");
+const spawnSelect = document.getElementById("spawn-select");
+
+const driftActiveBox = document.getElementById("drift-active-box");
+const driftAngleBadge = document.getElementById("drift-angle-badge");
+const driftMultBadge = document.getElementById("drift-mult-badge");
+const driftLivePoints = document.getElementById("drift-live-points");
+const comboTimerFill = document.getElementById("combo-timer-fill");
+const driftCallout = document.getElementById("drift-callout");
+
+const hudTotalScore = document.getElementById("hud-total-score");
+const hudBestCombo = document.getElementById("hud-best-combo");
+const hudGear = document.getElementById("hud-gear");
+const hudSpeed = document.getElementById("hud-speed");
+const hudRpmText = document.getElementById("hud-rpm-text");
+const rpmFgArc = document.getElementById("rpm-fg-arc");
+const nitroFill = document.getElementById("nitro-fill");
+const minimapCanvas = document.getElementById("minimap-canvas");
+const minimapCtx = minimapCanvas.getContext("2d");
+
+// --- Three.js Scene & Renderer ---
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: true,
+  powerPreference: "high-performance",
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+
+// Motorsport sunset/golden-hour sky dome
+const skyCanvas = document.createElement("canvas");
+skyCanvas.width = 4;
+skyCanvas.height = 256;
+const sctx = skyCanvas.getContext("2d");
+const skyGrad = sctx.createLinearGradient(0, 0, 0, 256);
+skyGrad.addColorStop(0.0, "#0f2756");
+skyGrad.addColorStop(0.45, "#2b6cb0");
+skyGrad.addColorStop(0.75, "#7dd3fc");
+skyGrad.addColorStop(0.92, "#fed7aa");
+skyGrad.addColorStop(1.0, "#cbd5e1");
+sctx.fillStyle = skyGrad;
+sctx.fillRect(0, 0, 4, 256);
+const skyTex = new THREE.CanvasTexture(skyCanvas);
+skyTex.colorSpace = THREE.SRGBColorSpace;
+scene.background = skyTex;
+scene.fog = new THREE.FogExp2(0x9ec5e8, 0.0014);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.68;
+
+const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.95);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xfff4e0, 2.25);
+sunLight.position.set(80, 120, -60);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 10;
+sunLight.shadow.camera.far = 280;
+const dShadow = 52;
+sunLight.shadow.camera.left = -dShadow;
+sunLight.shadow.camera.right = dShadow;
+sunLight.shadow.camera.top = dShadow;
+sunLight.shadow.camera.bottom = -dShadow;
+sunLight.shadow.bias = -0.0005;
+scene.add(sunLight);
+scene.add(sunLight.target);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 1200);
+const CAMERA_MODES = [
+  { name: "DRİFT KAMERA", dist: 6.4, height: 2.05, lookAhead: 2.8, driftSwing: 0.55 },
+  { name: "YAKIN TAKİP", dist: 5.1, height: 1.65, lookAhead: 3.2, driftSwing: 0.35 },
+  { name: "UZAK SİNEMATİK", dist: 8.6, height: 2.85, lookAhead: 2.4, driftSwing: 0.7 },
+  { name: "KAPUT KAMERA", hood: true },
+];
+let cameraModeIdx = 0;
+const camPosSmooth = new THREE.Vector3();
+const camTargetSmooth = new THREE.Vector3();
+let camInitialized = false;
+let showcaseOrbitAngle = 0.65;
+
+// --- Game & Menu State ---
+const gltfLoader = new GLTFLoader();
+const loadedCarCache = new Map();
+let carsMeta = {};
+let trackMeta = null;
+let collider = null;
+let physics = null;
+let vfx = null;
+const sound = new SoundEngine();
+
+let platformMode = "pc"; // "pc" | "mobile"
+let mainMenuOpen = true;
+let garageOpen = false;
+let currentCarIdx = 0;
+
+let activeCarWrapper = new THREE.Group();
+let activeCarBodyTilt = new THREE.Group();
+activeCarWrapper.add(activeCarBodyTilt);
+scene.add(activeCarWrapper);
+
+// Contact shadow blob
+const blobCanvas = document.createElement("canvas");
+blobCanvas.width = 128;
+blobCanvas.height = 256;
+const bctx = blobCanvas.getContext("2d");
+const bgrad = bctx.createRadialGradient(64, 128, 12, 64, 128, 62);
+bgrad.addColorStop(0, "rgba(0,0,0,0.68)");
+bgrad.addColorStop(0.7, "rgba(0,0,0,0.32)");
+bgrad.addColorStop(1, "rgba(0,0,0,0)");
+bctx.save();
+bctx.scale(1, 1.9);
+bctx.fillStyle = bgrad;
+bctx.beginPath();
+bctx.arc(64, 67, 58, 0, Math.PI * 2);
+bctx.fill();
+bctx.restore();
+const shadowPlane = new THREE.Mesh(
+  new THREE.PlaneGeometry(2.45, 5.15),
+  new THREE.MeshBasicMaterial({
+    map: new THREE.CanvasTexture(blobCanvas),
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  })
+);
+shadowPlane.rotation.x = -Math.PI / 2;
+shadowPlane.position.y = 0.03;
+activeCarWrapper.add(shadowPlane);
+
+let wheelRig = { steerFL: null, steerFR: null, spinFL: null, spinFR: null, spinRL: null, spinRR: null };
+let s14CurrentHex = CARS_CATALOG[2].defaultPaint;
+let calloutHideTimer = 0;
+
+const input = {
+  up: false,
+  down: false,
+  left: false,
+  right: false,
+  handbrake: false,
+  nitro: false,
+};
+
+function clearInputs() {
+  input.up = input.down = input.left = input.right = input.handbrake = input.nitro = false;
+}
+
+// --- Platform Selection (PC vs MOBİL) ---
+function applyPlatformMode(mode) {
+  platformMode = mode === "mobile" ? "mobile" : "pc";
+  document.body.classList.toggle("mode-mobile", platformMode === "mobile");
+  document.body.classList.toggle("mode-pc", platformMode === "pc");
+
+  if (platformMode === "mobile") {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+    sunLight.castShadow = false; // Maximize 60 FPS battery/thermal smoothness on phones
+    if (document.documentElement.requestFullscreen && window.innerWidth < 960) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  } else {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    sunLight.castShadow = true;
+  }
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+function startGameWithMode(mode) {
+  sound.init();
+  applyPlatformMode(mode);
+  mainMenuOpen = false;
+  mainMenuEl.classList.add("hidden");
+  document.body.classList.remove("menu-open");
+  clearInputs();
+  camInitialized = false;
+  showCallout(
+    mode === "mobile"
+      ? "📱 MOBİL MOD AKTİF — GAZLA VE YANLA!"
+      : "💻 PC MODU AKTİF — [E] İLE ARABA SEÇ!",
+    mode === "mobile" ? "#00e5ff" : "#ff7a00"
+  );
+}
+
+function openMainMenu() {
+  mainMenuOpen = true;
+  garageOpen = false;
+  garageModal.classList.add("hidden");
+  mainMenuEl.classList.remove("hidden");
+  document.body.classList.add("menu-open");
+  clearInputs();
+}
+
+// --- Garage UI ---
+function buildGarageUI() {
+  garageCardsEl.innerHTML = "";
+  CARS_CATALOG.forEach((car, idx) => {
+    const card = document.createElement("div");
+    card.className = `car-card ${idx === currentCarIdx ? "selected" : ""}`;
+    card.style.setProperty("--card-accent", car.accent);
+    card.innerHTML = `
+      <div class="car-card-top">
+        <span class="car-badge" style="background:${car.accent}33;border:1px solid ${car.accent}88;color:#fff">${car.badge}</span>
+        <span class="car-key-num pc-only-inline"><kbd>${car.keyNum}</kbd></span>
+      </div>
+      <h3>${car.name}</h3>
+      <div class="car-subtitle">${car.subtitle}</div>
+      <p class="car-desc">${car.description}</p>
+      <div class="car-specs-mini">
+        <span>⚡ ${car.stats.power}</span>
+        <span>🏁 ${car.stats.topSpeedLabel}</span>
+      </div>
+      <div class="stat-bars">
+        <div class="stat-row">
+          <span>Kolay Drift</span>
+          <div class="stat-bar-bg"><div class="stat-bar-fill" style="width:${car.stats.driftEase}%"></div></div>
+        </div>
+        <div class="stat-row">
+          <span>Drift Açısı</span>
+          <div class="stat-bar-bg"><div class="stat-bar-fill" style="width:${car.stats.angleScore}%"></div></div>
+        </div>
+        <div class="stat-row">
+          <span>Hız &amp; Güç</span>
+          <div class="stat-bar-bg"><div class="stat-bar-fill" style="width:${car.stats.speedScore}%"></div></div>
+        </div>
+      </div>
+    `;
+    card.addEventListener("click", () => {
+      sound.init();
+      selectCarByIndex(idx);
+    });
+    garageCardsEl.appendChild(card);
+  });
+
+  updateGarageHighlight();
+}
+
+function updateGarageHighlight() {
+  const cards = garageCardsEl.querySelectorAll(".car-card");
+  cards.forEach((c, i) => c.classList.toggle("selected", i === currentCarIdx));
+
+  const activeCar = CARS_CATALOG[currentCarIdx];
+  if (activeCar.paintPresets) {
+    paintRowEl.classList.remove("hidden");
+    paintSwatchesEl.innerHTML = "";
+    activeCar.paintPresets.forEach((sw) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `swatch-btn ${sw.hex.toLowerCase() === s14CurrentHex.toLowerCase() ? "active" : ""}`;
+      b.style.background = sw.hex;
+      b.title = sw.name;
+      b.addEventListener("click", () => {
+        s14CurrentHex = sw.hex;
+        applyPaintToModel(loadedCarCache.get("s14"), "S14_BodyPaint", s14CurrentHex);
+        updateGarageHighlight();
+      });
+      paintSwatchesEl.appendChild(b);
+    });
+  } else {
+    paintRowEl.classList.add("hidden");
+  }
+}
+
+function applyPaintToModel(rootObj, matName, hexStr) {
+  if (!rootObj || !matName) return;
+  rootObj.traverse((o) => {
+    if (o.isMesh && o.material) {
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach((m) => {
+        if (m.name === matName) m.color.set(hexStr);
+      });
+    }
+  });
+}
+
+function openGarage() {
+  if (mainMenuOpen) return;
+  garageOpen = true;
+  garageModal.classList.remove("hidden");
+  clearInputs();
+  updateGarageHighlight();
+}
+
+function closeGarage() {
+  garageOpen = false;
+  garageModal.classList.add("hidden");
+}
+
+// --- GLB Parsing from Memory ---
+function parseGlbBuffer(ab) {
+  return new Promise((resolve, reject) => {
+    gltfLoader.parse(ab, "", resolve, reject);
+  });
+}
+
+async function loadCarModel(carItem) {
+  if (loadedCarCache.has(carItem.id)) {
+    return loadedCarCache.get(carItem.id);
+  }
+  const ab = await loadBinaryAsset(carItem.file);
+  const gltf = await parseGlbBuffer(ab);
+  const model = gltf.scene;
+  model.traverse((obj) => {
+    if (obj.isMesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+      if (obj.material) {
+        obj.material.envMapIntensity = 1.15;
+      }
+    }
+  });
+  if (carItem.id === "s14") {
+    applyPaintToModel(model, "S14_BodyPaint", s14CurrentHex);
+  }
+  loadedCarCache.set(carItem.id, model);
+  return model;
+}
+
+async function selectCarByIndex(idx) {
+  currentCarIdx = ((idx % CARS_CATALOG.length) + CARS_CATALOG.length) % CARS_CATALOG.length;
+  const carItem = CARS_CATALOG[currentCarIdx];
+  hudCarName.textContent = carItem.name;
+  menuCarNameEl.textContent = carItem.name;
+  updateGarageHighlight();
+
+  if (physics) physics.setCarSpec(carItem);
+  sound.setEngineType(carItem.engineType);
+  if (vfx) vfx.resetSkidHistory();
+
+  const model = await loadCarModel(carItem);
+  if (CARS_CATALOG[currentCarIdx].id !== carItem.id) return;
+
+  activeCarBodyTilt.clear();
+  activeCarBodyTilt.add(model);
+
+  wheelRig = {
+    steerFL: model.getObjectByName("Steer_FL"),
+    steerFR: model.getObjectByName("Steer_FR"),
+    spinFL: model.getObjectByName("Spin_FL"),
+    spinFR: model.getObjectByName("Spin_FR"),
+    spinRL: model.getObjectByName("Spin_RL"),
+    spinRR: model.getObjectByName("Spin_RR"),
+  };
+
+  if (!mainMenuOpen) {
+    showCallout(`ARAÇ SEÇİLDİ: ${carItem.name.toUpperCase()}`, carItem.accent);
+  }
+}
+
+async function preloadRemainingCarsSequentially() {
+  for (let i = 0; i < CARS_CATALOG.length; i++) {
+    if (i !== currentCarIdx) {
+      await new Promise((r) => setTimeout(r, 120));
+      try {
+        await loadCarModel(CARS_CATALOG[i]);
+      } catch {
+        // Ignore background preload error
+      }
+    }
+  }
+}
+
+function showCallout(text, color = "#38bdf8") {
+  driftCallout.textContent = text;
+  driftCallout.style.color = color;
+  driftCallout.style.opacity = "1";
+  driftCallout.style.transform = "scale(1.06)";
+  setTimeout(() => {
+    driftCallout.style.transform = "scale(1)";
+  }, 120);
+  calloutHideTimer = 2.1;
+}
+
+// --- Minimap ---
+let minimapBounds = { minX: -60, maxX: 400, minZ: -260, maxZ: 120 };
+function initMinimapBounds(pts) {
+  if (!pts || !pts.length) return;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    const x = pts[i][0], z = pts[i][1];
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  const pad = 22;
+  minimapBounds = { minX: minX - pad, maxX: maxX + pad, minZ: minZ - pad, maxZ: maxZ + pad };
+}
+
+function drawMinimap() {
+  if (!trackMeta || !physics || mainMenuOpen) return;
+  const w = minimapCanvas.width;
+  const h = minimapCanvas.height;
+  minimapCtx.clearRect(0, 0, w, h);
+
+  const { minX, maxX, minZ, maxZ } = minimapBounds;
+  const s = Math.min((w - 20) / (maxX - minX), (h - 20) / (maxZ - minZ));
+  const ox = (w - (maxX - minX) * s) * 0.5;
+  const oz = (h - (maxZ - minZ) * s) * 0.5;
+
+  const toMapX = (x) => ox + (x - minX) * s;
+  const toMapY = (z) => oz + (z - minZ) * s;
+
+  const pts = trackMeta.roadMinimapPoints;
+  minimapCtx.fillStyle = "rgba(148, 163, 184, 0.55)";
+  for (let i = 0; i < pts.length; i++) {
+    minimapCtx.fillRect(toMapX(pts[i][0]) - 1.4, toMapY(pts[i][1]) - 1.4, 2.8, 2.8);
+  }
+
+  minimapCtx.fillStyle = "#22c55e";
+  minimapCtx.beginPath();
+  minimapCtx.arc(toMapX(trackMeta.spawn.x), toMapY(trackMeta.spawn.z), 3.5, 0, Math.PI * 2);
+  minimapCtx.fill();
+
+  const px = toMapX(physics.x);
+  const py = toMapY(physics.z);
+  const ang = Math.atan2(Math.cos(physics.heading), Math.sin(physics.heading));
+
+  minimapCtx.save();
+  minimapCtx.translate(px, py);
+  minimapCtx.rotate(ang);
+  minimapCtx.fillStyle = physics.isDrifting ? "#ff2a54" : "#00e5ff";
+  minimapCtx.shadowColor = physics.isDrifting ? "#ff2a54" : "#00e5ff";
+  minimapCtx.shadowBlur = 8;
+  minimapCtx.beginPath();
+  minimapCtx.moveTo(7.5, 0);
+  minimapCtx.lineTo(-5.5, -4.6);
+  minimapCtx.lineTo(-3.2, 0);
+  minimapCtx.lineTo(-5.5, 4.6);
+  minimapCtx.closePath();
+  minimapCtx.fill();
+  minimapCtx.restore();
+}
+
+// --- Controls (PC Keyboard + Mobile Multi-Touch & Slide Steering) ---
+function setupControls() {
+  // Highlight recommended card based on device pointer capability
+  const isTouchDevice = window.matchMedia?.("(pointer: coarse)")?.matches;
+  if (isTouchDevice) {
+    btnChooseMobile.classList.add("recommended");
+  } else {
+    btnChoosePc.classList.add("recommended");
+  }
+
+  btnChoosePc.addEventListener("click", () => startGameWithMode("pc"));
+  btnChooseMobile.addEventListener("click", () => startGameWithMode("mobile"));
+
+  btnMenuCycleCar.addEventListener("click", () => {
+    sound.init();
+    selectCarByIndex(currentCarIdx + 1);
+  });
+
+  menuSpawnSelect.addEventListener("change", () => {
+    const idx = Number(menuSpawnSelect.value) || 0;
+    spawnSelect.value = String(idx);
+    teleportToPreset(idx, false);
+  });
+
+  btnOpenMenu.addEventListener("click", () => openMainMenu());
+
+  window.addEventListener("keydown", (ev) => {
+    sound.init();
+    const code = ev.code;
+
+    // On Main Menu: E cycles preview car, Enter starts PC mode
+    if (mainMenuOpen) {
+      if (code === "KeyE" && !ev.repeat) {
+        ev.preventDefault();
+        selectCarByIndex(currentCarIdx + 1);
+      } else if (code === "Enter" && !ev.repeat) {
+        startGameWithMode("pc");
+      }
+      return;
+    }
+
+    // [E] KEY: Open Car Selection Garage OR cycle cars while open!
+    if (code === "KeyE" && !ev.repeat) {
+      ev.preventDefault();
+      if (!garageOpen) {
+        openGarage();
+      } else {
+        selectCarByIndex(currentCarIdx + 1);
+      }
+      return;
+    }
+
+    if (code === "Digit1" && !ev.repeat) { selectCarByIndex(0); return; }
+    if (code === "Digit2" && !ev.repeat) { selectCarByIndex(1); return; }
+    if (code === "Digit3" && !ev.repeat) { selectCarByIndex(2); return; }
+    if (code === "Digit4" && !ev.repeat) { selectCarByIndex(3); return; }
+
+    if (garageOpen) {
+      if (code === "ArrowRight" || code === "KeyD") { selectCarByIndex(currentCarIdx + 1); return; }
+      if (code === "ArrowLeft" || code === "KeyA") { selectCarByIndex(currentCarIdx - 1); return; }
+      if (code === "Enter" || code === "Escape") { closeGarage(); return; }
+      if (code === "KeyW" || code === "ArrowUp") {
+        closeGarage();
+        input.up = true;
+        return;
+      }
+      return;
+    }
+
+    if (code === "Escape" && !ev.repeat) {
+      openMainMenu();
+      return;
+    }
+
+    if (code === "KeyW" || code === "ArrowUp") input.up = true;
+    if (code === "KeyS" || code === "ArrowDown") input.down = true;
+    if (code === "KeyA" || code === "ArrowLeft") input.left = true;
+    if (code === "KeyD" || code === "ArrowRight") input.right = true;
+    if (code === "Space") {
+      ev.preventDefault();
+      input.handbrake = true;
+    }
+    if (code === "ShiftLeft" || code === "ShiftRight") input.nitro = true;
+
+    if (code === "KeyQ" && !ev.repeat) toggleDriftAssist();
+    if (code === "KeyC" && !ev.repeat) cycleCameraMode();
+    if (code === "KeyR" && !ev.repeat) respawnOnRoad();
+    if (code === "KeyM" && !ev.repeat) toggleMute();
+  });
+
+  window.addEventListener("keyup", (ev) => {
+    const code = ev.code;
+    if (code === "KeyW" || code === "ArrowUp") input.up = false;
+    if (code === "KeyS" || code === "ArrowDown") input.down = false;
+    if (code === "KeyA" || code === "ArrowLeft") input.left = false;
+    if (code === "KeyD" || code === "ArrowRight") input.right = false;
+    if (code === "Space") input.handbrake = false;
+    if (code === "ShiftLeft" || code === "ShiftRight") input.nitro = false;
+  });
+
+  btnOpenGarage.addEventListener("click", () => {
+    sound.init();
+    if (garageOpen) closeGarage();
+    else openGarage();
+  });
+  btnCloseGarage.addEventListener("click", () => {
+    sound.init();
+    closeGarage();
+  });
+  btnAssistToggle.addEventListener("click", () => {
+    sound.init();
+    toggleDriftAssist();
+  });
+  btnCamera.addEventListener("click", () => cycleCameraMode());
+  btnRespawn.addEventListener("click", () => respawnOnRoad());
+  btnMute.addEventListener("click", () => {
+    sound.init();
+    toggleMute();
+  });
+
+  spawnSelect.addEventListener("change", () => {
+    const idx = Number(spawnSelect.value) || 0;
+    menuSpawnSelect.value = String(idx);
+    teleportToPreset(idx, true);
+    spawnSelect.blur();
+  });
+
+  // Mobile Multi-Touch Pedals & Slide-Steering Pad
+  const steerPad = document.getElementById("steer-pad");
+  const leftBtn = document.getElementById("touch-left-btn");
+  const rightBtn = document.getElementById("touch-right-btn");
+  let steerPointerId = null;
+
+  function updateSteerFromPointer(clientX) {
+    const rect = steerPad.getBoundingClientRect();
+    const midX = rect.left + rect.width * 0.5;
+    input.left = clientX < midX;
+    input.right = clientX >= midX;
+    leftBtn.classList.toggle("pressed", input.left);
+    rightBtn.classList.toggle("pressed", input.right);
+  }
+
+  steerPad.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    sound.init();
+    steerPointerId = e.pointerId;
+    steerPad.setPointerCapture?.(e.pointerId);
+    updateSteerFromPointer(e.clientX);
+  });
+  steerPad.addEventListener("pointermove", (e) => {
+    if (e.pointerId === steerPointerId) {
+      updateSteerFromPointer(e.clientX);
+    }
+  });
+  const endSteer = (e) => {
+    if (e.pointerId === steerPointerId) {
+      steerPointerId = null;
+      input.left = false;
+      input.right = false;
+      leftBtn.classList.remove("pressed");
+      rightBtn.classList.remove("pressed");
+    }
+  };
+  steerPad.addEventListener("pointerup", endSteer);
+  steerPad.addEventListener("pointercancel", endSteer);
+
+  document.querySelectorAll(".touch-right .touch-btn").forEach((btn) => {
+    const ctrl = btn.dataset.ctrl;
+    const setVal = (v) => {
+      sound.init();
+      input[ctrl] = v;
+      btn.classList.toggle("pressed", v);
+    };
+    btn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      btn.setPointerCapture?.(e.pointerId);
+      setVal(true);
+    });
+    btn.addEventListener("pointerup", () => setVal(false));
+    btn.addEventListener("pointercancel", () => setVal(false));
+  });
+
+  window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+}
+
+function teleportToPreset(idx, showMsg = true) {
+  const preset = trackMeta?.presets?.[idx] || trackMeta?.spawn;
+  if (preset && physics) {
+    physics.respawn(preset);
+    vfx?.resetSkidHistory();
+    camInitialized = false;
+    if (showMsg) showCallout(`BÖLGE: ${preset.name.toUpperCase()}`, "#22c55e");
+  }
+}
+
+function toggleDriftAssist() {
+  if (!physics) return;
+  physics.easyDriftAssist = !physics.easyDriftAssist;
+  btnAssistToggle.classList.toggle("active", physics.easyDriftAssist);
+  assistLabel.textContent = physics.easyDriftAssist ? "KOLAY DRİFT: AÇIK" : "PRO DRİFT MODU";
+  showCallout(
+    physics.easyDriftAssist ? "KOLAY DRİFT ASİSTANI AÇILDI" : "PRO DRİFT MODU AKTİF",
+    physics.easyDriftAssist ? "#22c55e" : "#f59e0b"
+  );
+}
+
+function cycleCameraMode() {
+  cameraModeIdx = (cameraModeIdx + 1) % CAMERA_MODES.length;
+  cameraLabel.textContent = CAMERA_MODES[cameraModeIdx].name;
+  showCallout(`KAMERA: ${CAMERA_MODES[cameraModeIdx].name}`, "#38bdf8");
+}
+
+function respawnOnRoad() {
+  if (!physics || !collider) return;
+  const pt = collider.findNearestRespawn(physics.x, physics.z, physics.heading);
+  physics.respawn(pt);
+  vfx?.resetSkidHistory();
+  showCallout("YOLA SIFIRLANDI", "#94a3b8");
+}
+
+function toggleMute() {
+  const muted = sound.toggleMute();
+  muteLabel.textContent = muted ? "SES: KAPALI" : "SES: AÇIK";
+}
+
+// --- Camera & Car Rig ---
+const _upVec = new THREE.Vector3(0, 1, 0);
+const _groundNormVec = new THREE.Vector3(0, 1, 0);
+const _slopeQuat = new THREE.Quaternion();
+const _yawQuat = new THREE.Quaternion();
+
+function updateCarTransformAndCamera(dt) {
+  activeCarWrapper.position.set(physics.x, physics.y, physics.z);
+
+  _groundNormVec.set(physics.groundNormal.x, physics.groundNormal.y, physics.groundNormal.z).normalize();
+  _slopeQuat.setFromUnitVectors(_upVec, _groundNormVec);
+  _yawQuat.setFromAxisAngle(_upVec, physics.heading);
+  activeCarWrapper.quaternion.copy(_slopeQuat).multiply(_yawQuat);
+
+  activeCarBodyTilt.rotation.set(physics.bodyPitch, 0, physics.bodyRoll);
+  activeCarWrapper.updateMatrixWorld(true);
+
+  if (wheelRig.steerFL) wheelRig.steerFL.rotation.y = physics.frontSteer;
+  if (wheelRig.steerFR) wheelRig.steerFR.rotation.y = physics.frontSteer;
+  if (wheelRig.spinFL) wheelRig.spinFL.rotation.x = physics.wheelSpin;
+  if (wheelRig.spinFR) wheelRig.spinFR.rotation.x = physics.wheelSpin;
+  if (wheelRig.spinRL) wheelRig.spinRL.rotation.x = physics.wheelSpin;
+  if (wheelRig.spinRR) wheelRig.spinRR.rotation.x = physics.wheelSpin;
+
+  if (sunLight.castShadow) {
+    sunLight.position.set(physics.x + 60, physics.y + 95, physics.z - 45);
+    sunLight.target.position.set(physics.x, physics.y, physics.z);
+    sunLight.target.updateMatrixWorld();
+  }
+
+  // Cinematic 3D orbit camera when Main Menu OR Garage is open
+  if (mainMenuOpen || garageOpen) {
+    showcaseOrbitAngle += dt * 0.38;
+    const camR = mainMenuOpen ? 5.8 : 5.3;
+    const gx = physics.x + Math.sin(physics.heading + showcaseOrbitAngle) * camR;
+    const gz = physics.z + Math.cos(physics.heading + showcaseOrbitAngle) * camR;
+    const gy = physics.y + (mainMenuOpen ? 1.75 : 1.55);
+    camPosSmooth.lerp(new THREE.Vector3(gx, gy, gz), Math.min(1, dt * 6));
+    camTargetSmooth.lerp(new THREE.Vector3(physics.x, physics.y + 0.55, physics.z), Math.min(1, dt * 8));
+    camera.position.copy(camPosSmooth);
+    camera.lookAt(camTargetSmooth);
+    camera.fov += (52 - camera.fov) * Math.min(1, dt * 6);
+    camera.updateProjectionMatrix();
+    return;
+  }
+
+  const mode = CAMERA_MODES[cameraModeIdx];
+  const fwdX = Math.sin(physics.heading);
+  const fwdZ = Math.cos(physics.heading);
+
+  if (mode.hood) {
+    camera.position.set(physics.x + fwdX * 0.35, physics.y + 1.18, physics.z + fwdZ * 0.35);
+    camera.lookAt(physics.x + fwdX * 22, physics.y + 1.05, physics.z + fwdZ * 22);
+    camera.fov = 66;
+    camera.updateProjectionMatrix();
+    return;
+  }
+
+  const blendAngle =
+    physics.speed > 4.0
+      ? physics.heading - physics.slipAngle * mode.driftSwing
+      : physics.heading;
+  const backX = -Math.sin(blendAngle);
+  const backZ = -Math.cos(blendAngle);
+
+  const speedPullback = Math.min(1.1, physics.speed * 0.016) + (physics.nitroActive ? 0.45 : 0);
+  const desiredPos = new THREE.Vector3(
+    physics.x + backX * (mode.dist + speedPullback),
+    physics.y + mode.height,
+    physics.z + backZ * (mode.dist + speedPullback)
+  );
+  const desiredTarget = new THREE.Vector3(
+    physics.x + Math.sin(blendAngle) * mode.lookAhead,
+    physics.y + 0.85,
+    physics.z + Math.cos(blendAngle) * mode.lookAhead
+  );
+
+  if (!camInitialized) {
+    camPosSmooth.copy(desiredPos);
+    camTargetSmooth.copy(desiredTarget);
+    camInitialized = true;
+  } else {
+    camPosSmooth.lerp(desiredPos, Math.min(1, dt * 8.5));
+    camTargetSmooth.lerp(desiredTarget, Math.min(1, dt * 11.0));
+  }
+
+  camera.position.copy(camPosSmooth);
+  camera.lookAt(camTargetSmooth);
+
+  const targetFov = 58 + Math.min(13, physics.speed * 0.19) + (physics.nitroActive ? 5 : 0);
+  if (Math.abs(camera.fov - targetFov) > 0.05) {
+    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6.0);
+    camera.updateProjectionMatrix();
+  }
+}
+
+function updateHUD(dt) {
+  const speedKmh = Math.round(physics.speed * 3.6);
+  hudSpeed.textContent = speedKmh;
+  hudGear.textContent =
+    physics.speed > 1.5 &&
+    physics.vx * Math.sin(physics.heading) + physics.vz * Math.cos(physics.heading) < -0.8
+      ? "R"
+      : String(physics.gear);
+  hudRpmText.textContent = `${Math.round(physics.rpm)} RPM`;
+
+  const rpmRatio = Math.min(1, Math.max(0, (physics.rpm - 800) / 7200));
+  rpmFgArc.setAttribute("stroke-dasharray", `${(rpmRatio * 330).toFixed(1)} 465`);
+  rpmFgArc.style.stroke =
+    rpmRatio > 0.84 ? "#ff2a54" : physics.isDrifting ? "#fbbf24" : "#00e5ff";
+
+  nitroFill.style.width = `${Math.round(physics.nitro * 100)}%`;
+
+  if (!mainMenuOpen && (physics.currentDriftScore >= 15 || physics.isDrifting)) {
+    driftActiveBox.classList.remove("hidden");
+    driftAngleBadge.textContent = `${Math.round(physics.driftAngleDeg)}° AÇI`;
+    driftMultBadge.textContent = `x${physics.multiplier}`;
+    driftLivePoints.textContent = Math.round(physics.currentDriftScore).toLocaleString("tr-TR");
+    const timerPct = physics.isDrifting ? 100 : Math.max(0, (physics.comboTimer / 1.45) * 100);
+    comboTimerFill.style.width = `${timerPct}%`;
+  } else {
+    driftActiveBox.classList.add("hidden");
+  }
+
+  if (physics.bannerEvent && !mainMenuOpen) {
+    showCallout(physics.bannerEvent.text, physics.bannerEvent.color);
+  }
+
+  if (calloutHideTimer > 0) {
+    calloutHideTimer -= dt;
+    if (calloutHideTimer <= 0) driftCallout.style.opacity = "0";
+  }
+
+  hudTotalScore.textContent = physics.totalScore.toLocaleString("tr-TR");
+  hudBestCombo.textContent = physics.bestCombo.toLocaleString("tr-TR");
+}
+
+// --- Bootstrapping ---
+async function initGame() {
+  try {
+    loadingStatus.textContent = "HOT DRİFT fizik motoru hazırlanıyor...";
+    loadingBar.style.width = "18%";
+
+    const [metaRes, carsMetaRes, physBufRes] = await Promise.all([
+      loadJsonAsset("./models/track_meta.json"),
+      loadJsonAsset("./models/cars_meta.json"),
+      loadBinaryAsset("./models/track_physics.bin"),
+    ]);
+
+    trackMeta = metaRes;
+    carsMeta = carsMetaRes;
+    initMinimapBounds(trackMeta.roadMinimapPoints);
+
+    collider = new TrackCollider(physBufRes, trackMeta);
+    physics = new DriftPhysics(collider, trackMeta.spawn);
+    vfx = new DriftVFX(scene);
+
+    loadingStatus.textContent = "Cougar Circuit 3D Drift Pisti açılıyor...";
+    loadingBar.style.width = "48%";
+
+    const trackAb = await loadBinaryAsset("./models/track.glb");
+    loadingBar.style.width = "72%";
+    const trackGltf = await parseGlbBuffer(trackAb);
+
+    trackGltf.scene.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.receiveShadow = true;
+        if (obj.geometry.attributes.position.count < 8000) {
+          obj.castShadow = true;
+        }
+      }
+    });
+    scene.add(trackGltf.scene);
+
+    loadingStatus.textContent = "Nissan Silvia S15 Drift sahneye alınıyor...";
+    loadingBar.style.width = "88%";
+
+    buildGarageUI();
+    await selectCarByIndex(0);
+    physics.respawn(trackMeta.spawn);
+
+    // Position showcase camera immediately so first frame looks awesome
+    camPosSmooth.set(physics.x + 4.5, physics.y + 1.75, physics.z + 3.5);
+    camTargetSmooth.set(physics.x, physics.y + 0.55, physics.z);
+
+    loadingBar.style.width = "100%";
+    loadingStatus.textContent = "HOT DRİFT Hazır!";
+
+    setupControls();
+
+    // Open Main Menu (PC vs Mobile Selection)
+    mainMenuEl.classList.remove("hidden");
+    setTimeout(() => {
+      loadingScreen.classList.add("fade-out");
+      preloadRemainingCarsSequentially();
+    }, 260);
+
+    window.__HOT_DRIFT__ = {
+      physics,
+      selectCarByIndex,
+      startGameWithMode,
+      openMainMenu,
+      openGarage,
+      closeGarage,
+      getPlatformMode: () => platformMode,
+      getCurrentCar: () => CARS_CATALOG[currentCarIdx],
+    };
+
+    let lastTime = performance.now();
+    let minimapTick = 0;
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (!mainMenuOpen && !garageOpen) {
+        physics.update(dt, input);
+      }
+
+      updateCarTransformAndCamera(dt);
+
+      const curCar = CARS_CATALOG[currentCarIdx];
+      vfx.update(
+        dt,
+        physics,
+        activeCarWrapper,
+        curCar,
+        carsMeta[curCar.id]?.wheels,
+        !mainMenuOpen && !garageOpen && input.handbrake
+      );
+      sound.update(
+        physics,
+        mainMenuOpen || garageOpen ? 0 : input.up ? 1 : 0,
+        !mainMenuOpen && input.handbrake ? 1 : 0
+      );
+      updateHUD(dt);
+
+      minimapTick++;
+      if (minimapTick % 2 === 0) drawMinimap();
+
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+  } catch (err) {
+    console.error("HOT DRİFT init error:", err);
+    loadingStatus.textContent = `Hata: ${err.message}`;
+  }
+}
+
+initGame();

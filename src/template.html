@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>HOT DRİFT — 3D Drift Oyunu (PC &amp; Mobil)</title>
+    <!-- INLINE_CSS -->
+  </head>
+  <body class="mode-pc menu-open">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Yükleme Ekranı -->
+    <div id="loading-screen">
+      <div class="loader-card">
+        <div class="flame-pill">🔥 3D JDM &amp; GT DRIFT DENEYİMİ</div>
+        <h1 class="brand-logo"><span class="hot-word">HOT</span> <span class="drift-word">DRİFT</span></h1>
+        <p id="loading-status">Cougar Circuit haritası ve araçlar çıkartılıyor...</p>
+        <div class="progress-track">
+          <div id="loading-bar" class="progress-fill"></div>
+        </div>
+        <div class="loader-tips">
+          <span>🏎️ 4 Gerçek 3D Drift Aracı</span>
+          <span>🏁 Cougar Circuit Pisti</span>
+          <span>💻 PC &amp; 📱 Mobil Uyumlu</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- HOT DRİFT ANA MENÜ (PC ve MOBİL AYRI SEÇİM EKRANI) -->
+    <div id="main-menu" class="main-menu-overlay hidden">
+      <div class="main-menu-shell">
+        <div class="menu-hero">
+          <div class="flame-pill">🔥 COUGAR CIRCUIT EDITION</div>
+          <h1 class="brand-logo hero-size">
+            <span class="hot-word">HOT</span> <span class="drift-word">DRİFT</span>
+          </h1>
+          <p class="menu-tagline">
+            Aracını seç, virajlara yan gir, dumanı dumana kat! Oynamak istediğin platformu seç:
+          </p>
+        </div>
+
+        <!-- PC vs MOBİL Seçim Kartları -->
+        <div class="platform-grid">
+          <button id="btn-choose-pc" class="platform-card pc-card" type="button">
+            <div class="platform-icon">💻</div>
+            <div class="platform-badge">MASAÜSTÜ / LAPTOP</div>
+            <h2>PC MODU</h2>
+            <p>
+              Klavye kontrolleri, yüksek çözünürlüklü gölgeler ve tam ekran masaüstü yarış göstergeleri.
+            </p>
+            <div class="platform-keys">
+              <span><kbd>WASD</kbd> Sürüş</span>
+              <span><kbd>SPACE</kbd> El Freni</span>
+              <span><kbd>E</kbd> Araba Seç</span>
+              <span><kbd>SHIFT</kbd> Nitro</span>
+            </div>
+            <div class="platform-cta">PC İLE OYNA →</div>
+          </button>
+
+          <button id="btn-choose-mobile" class="platform-card mobile-card" type="button">
+            <div class="platform-icon">📱</div>
+            <div class="platform-badge">TELEFON / TABLET</div>
+            <h2>MOBİL MODU</h2>
+            <p>
+              Dokunmatik gaz/fren/el freni pedalları, kaydırmalı yön kontrolü, büyük araç seçim butonu ve akıcı FPS.
+            </p>
+            <div class="platform-keys">
+              <span>👆 Dokunmatik Pedal</span>
+              <span>🚗 Tek Tuş Garaj</span>
+              <span>⚡ Mobil 60 FPS</span>
+            </div>
+            <div class="platform-cta mobile-cta">MOBİL İLE OYNA →</div>
+          </button>
+        </div>
+
+        <!-- Ana Menü Alt Hızlı Araç & Pist Seçici -->
+        <div class="menu-bottom-bar">
+          <div class="menu-car-preview-bar">
+            <span class="bar-label">AKTİF ARAÇ:</span>
+            <strong id="menu-car-name">Nissan Silvia S15 Drift</strong>
+            <button id="btn-menu-cycle-car" class="mini-action-btn" type="button">
+              🚗 Aracı Değiştir (E)
+            </button>
+          </div>
+          <div class="menu-car-preview-bar">
+            <span class="bar-label">BAŞLANGIÇ NOKTASI:</span>
+            <select id="menu-spawn-select" class="menu-select">
+              <option value="0">📍 Ana Düzlük</option>
+              <option value="1">📍 Drift Virajları</option>
+              <option value="2">📍 Touge Dağ Etabı</option>
+              <option value="3">📍 Paddock / Pit</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Üst Sol: Oyun İçi Araç & Kontroller Çubuğu -->
+    <div id="hud-top-left" class="hud-panel game-hud">
+      <div class="top-left-row">
+        <button id="btn-open-menu" class="menu-home-btn" title="Ana Menü (PC / Mobil Seçimi)">
+          <span>🔥</span>
+          <strong>HOT DRİFT</strong>
+          <small>MENÜ</small>
+        </button>
+
+        <button id="btn-open-garage" class="garage-trigger-btn" title="Araba Seçim Menüsü (E Tuşu)">
+          <span class="key-pill pc-only-inline">E</span>
+          <span class="key-pill mobile-only-inline">🚗</span>
+          <div class="garage-trigger-text">
+            <small>ARABA SEÇ • DEĞİŞTİR</small>
+            <strong id="hud-car-name">Nissan Silvia S15 Drift</strong>
+          </div>
+        </button>
+      </div>
+
+      <div class="quick-pills">
+        <button id="btn-assist-toggle" class="pill-btn active" title="Drift Asistanı Modu (Q Tuşu)">
+          <span class="key-mini pc-only-inline">Q</span>
+          <span id="assist-label">KOLAY DRİFT: AÇIK</span>
+        </button>
+        <button id="btn-camera" class="pill-btn" title="Kamera Açısı (C Tuşu)">
+          <span class="key-mini pc-only-inline">C</span>
+          <span id="camera-label">DRİFT KAMERA</span>
+        </button>
+        <button id="btn-respawn" class="pill-btn" title="Yola Sıfırla (R Tuşu)">
+          <span class="key-mini pc-only-inline">R</span>
+          <span>YOLA DÖN</span>
+        </button>
+        <button id="btn-mute" class="pill-btn" title="Ses Aç/Kapat (M Tuşu)">
+          <span class="key-mini pc-only-inline">M</span>
+          <span id="mute-label">SES: AÇIK</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Üst Orta: Canlı Drift Skoru & Açı Göstergesi -->
+    <div id="hud-drift-center" class="game-hud">
+      <div id="drift-active-box" class="drift-box hidden">
+        <div class="drift-top-row">
+          <span id="drift-angle-badge" class="angle-badge">0° AÇI</span>
+          <span id="drift-mult-badge" class="mult-badge">x1</span>
+        </div>
+        <div id="drift-live-points" class="drift-points">0</div>
+        <div class="combo-timer-track">
+          <div id="combo-timer-fill" class="combo-timer-fill"></div>
+        </div>
+      </div>
+      <div id="drift-callout" class="drift-callout"></div>
+    </div>
+
+    <!-- Üst Sağ: Toplam & Rekor Drift Skoru -->
+    <div id="hud-top-right" class="hud-panel score-summary game-hud">
+      <div class="score-block">
+        <small>TOPLAM SKOR</small>
+        <strong id="hud-total-score">0</strong>
+      </div>
+      <div class="score-divider"></div>
+      <div class="score-block">
+        <small>EN İYİ SERİ</small>
+        <strong id="hud-best-combo" class="accent-gold">0</strong>
+      </div>
+    </div>
+
+    <!-- Sol Alt: Canlı Pist Mini Haritası + PC Tuş Rehberi -->
+    <div id="hud-bottom-left" class="game-hud">
+      <div class="minimap-card">
+        <canvas id="minimap-canvas" width="210" height="148"></canvas>
+        <div class="minimap-footer">
+          <span>COUGAR CIRCUIT</span>
+          <select id="spawn-select" title="Pist Bölgesine Işınlan">
+            <option value="0">📍 Ana Düzlük</option>
+            <option value="1">📍 Drift Virajları</option>
+            <option value="2">📍 Touge Dağ Etabı</option>
+            <option value="3">📍 Paddock / Pit</option>
+          </select>
+        </div>
+      </div>
+      <div class="controls-hint pc-only-flex">
+        <span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> Gaz &amp; Yön</span>
+        <span><kbd>SPACE</kbd> El Freni</span>
+        <span><kbd>SHIFT</kbd> Nitro</span>
+        <span><kbd>E</kbd> Araba Seç</span>
+      </div>
+    </div>
+
+    <!-- Sağ Alt: Hız, Devir (RPM), Vites & Nitro Göstergesi -->
+    <div id="hud-bottom-right" class="game-hud">
+      <div class="tacho-card">
+        <svg class="rpm-svg" viewBox="0 0 180 180">
+          <circle
+            class="rpm-bg-arc"
+            cx="90"
+            cy="90"
+            r="74"
+            stroke-dasharray="330 465"
+            stroke-dashoffset="0"
+          />
+          <circle
+            id="rpm-fg-arc"
+            class="rpm-fg-arc"
+            cx="90"
+            cy="90"
+            r="74"
+            stroke-dasharray="0 465"
+            stroke-dashoffset="0"
+          />
+        </svg>
+        <div class="tacho-inner">
+          <div id="hud-gear" class="gear-badge">1</div>
+          <div id="hud-speed" class="speed-value">0</div>
+          <div class="speed-unit">KM/S</div>
+          <div id="hud-rpm-text" class="rpm-sub">1000 RPM</div>
+        </div>
+      </div>
+      <div class="nitro-bar-wrap">
+        <div class="nitro-label">
+          <span>🔥 NİTRO</span>
+          <kbd class="pc-only-inline">SHIFT</kbd>
+        </div>
+        <div class="nitro-track">
+          <div id="nitro-fill" class="nitro-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MOBİL MODU DOKUNMATİK KONTROLLERİ -->
+    <div id="touch-controls" class="game-hud">
+      <!-- Sol Başparmak: Kaydırmalı / Dokunmatik Yön Pedi -->
+      <div id="steer-pad" class="touch-left">
+        <button id="touch-left-btn" data-ctrl="left" class="touch-btn steer-btn" type="button">◀</button>
+        <button id="touch-right-btn" data-ctrl="right" class="touch-btn steer-btn" type="button">▶</button>
+      </div>
+
+      <!-- Sağ Başparmak: Gaz, Fren, El Freni (Drift) & Nitro -->
+      <div class="touch-right">
+        <div class="touch-top-pedals">
+          <button data-ctrl="nitro" class="touch-btn nitro-touch" type="button">🔥 NİTRO</button>
+          <button data-ctrl="handbrake" class="touch-btn drift-touch" type="button">💨 DRİFT / EL FRENİ</button>
+        </div>
+        <div class="touch-main-pedals">
+          <button data-ctrl="down" class="touch-btn brake-touch" type="button">FREN</button>
+          <button data-ctrl="up" class="touch-btn gas-touch" type="button">GAZ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- [E] ARABA SEÇİM GARAJI MODALI -->
+    <div id="garage-modal" class="garage-overlay hidden">
+      <div class="garage-container">
+        <div class="garage-header">
+          <div>
+            <span class="garage-kicker">🔥 HOT DRİFT GARAJI • 4 ÖZEL ARAÇ</span>
+            <h2>ARABA SEÇİM EKRANI</h2>
+            <p class="pc-only-block">
+              <kbd>E</kbd> tuşuna basarak sıradaki araca geçebilir, <kbd>1-4</kbd> veya kartlara tıklayarak seçebilirsiniz.
+            </p>
+            <p class="mobile-only-block">
+              İstediğin drift aracına dokunarak anında seç ve piste çık!
+            </p>
+          </div>
+          <button id="btn-close-garage" class="drive-cta-btn" type="button">SEÇ VE SÜR ↵</button>
+        </div>
+
+        <div id="garage-cards" class="garage-grid"></div>
+
+        <div id="paint-picker-row" class="paint-row hidden">
+          <span class="paint-title">🎨 S14 Gövde Rengi:</span>
+          <div id="paint-swatches" class="paint-swatches"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EMBEDDED_ASSETS -->
+    <!-- INLINE_JS -->
+  </body>
+</html>

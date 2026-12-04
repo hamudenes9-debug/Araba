@@ -1,0 +1,70 @@
+import fs from "fs";
+import path from "path";
+import zlib from "zlib";
+import { build } from "vite";
+
+const ROOT = process.cwd();
+const MODELS_DIR = path.join(ROOT, "public", "models");
+
+async function buildSingleHtml() {
+  console.log("1/3 Bundling Three.js + HOT DRİFT JS into a single IIFE bundle...");
+  const result = await build({
+    configFile: false,
+    logLevel: "warn",
+    build: {
+      write: false,
+      minify: true,
+      lib: {
+        entry: path.join(ROOT, "src", "main.js"),
+        name: "HotDriftApp",
+        formats: ["iife"],
+        fileName: () => "bundle.js",
+      },
+    },
+  });
+
+  const outputs = Array.isArray(result) ? result[0].output : result.output;
+  const jsChunk = outputs.find((o) => o.type === "chunk");
+  if (!jsChunk) throw new Error("Failed to produce JS bundle chunk");
+
+  // Escape any accidental </script sequences inside minified JS
+  const safeJs = jsChunk.code.replace(/<\/script/gi, "<\\/script");
+  const cssText = fs.readFileSync(path.join(ROOT, "src", "style.css"), "utf8");
+  const templateHtml = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
+
+  console.log("2/3 Compressing & Base64-embedding 3D track, 4 cars & physics...");
+  const assetList = [
+    ["b64-track-meta", "track_meta.json"],
+    ["b64-cars-meta", "cars_meta.json"],
+    ["b64-track-phys", "track_physics.bin"],
+    ["b64-track-glb", "track.glb"],
+    ["b64-s15-glb", "nissan_s15.glb"],
+    ["b64-240sx-glb", "nissan_240sx.glb"],
+    ["b64-s14-glb", "nissan_s14.glb"],
+    ["b64-bmw-glb", "bmw_m3_gt2.glb"],
+  ];
+
+  const embeddedTags = [];
+  for (const [domId, fileName] of assetList) {
+    const raw = fs.readFileSync(path.join(MODELS_DIR, fileName));
+    const gz = zlib.gzipSync(raw, { level: 9 });
+    const b64 = gz.toString("base64");
+    console.log(`   Embedded ${fileName.padEnd(20)} -> ${(b64.length / 1e6).toFixed(2)} MB (gzip+b64)`);
+    embeddedTags.push(`<script type="text/plain" id="${domId}">${b64}</script>`);
+  }
+
+  console.log("3/3 Writing standalone single-file HOT_DRIFT.html & index.html...");
+  const finalHtml = templateHtml
+    .replace("<!-- INLINE_CSS -->", () => `<style>\n${cssText}\n</style>`)
+    .replace("<!-- EMBEDDED_ASSETS -->", () => embeddedTags.join("\n"))
+    .replace("<!-- INLINE_JS -->", () => `<script>\n${safeJs}\n</script>`);
+
+  const outIndex = path.join(ROOT, "index.html");
+  fs.writeFileSync(outIndex, finalHtml, "utf8");
+  console.log(`Done! Standalone index.html size: ${(fs.statSync(outIndex).size / 1e6).toFixed(2)} MB`);
+}
+
+buildSingleHtml().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
