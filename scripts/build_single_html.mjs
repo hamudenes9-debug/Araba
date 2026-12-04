@@ -59,9 +59,9 @@ async function buildSingleHtml() {
     .replace("<!-- EMBEDDED_ASSETS -->", () => embeddedTags.join("\n"))
     .replace("<!-- INLINE_JS -->", () => `<script>\n${safeJs}\n</script>`);
 
-  const outIndex = path.join(ROOT, "index.html");
-  fs.writeFileSync(outIndex, finalHtml, "utf8");
-  console.log(`Done! Standalone index.html size: ${(fs.statSync(outIndex).size / 1e6).toFixed(2)} MB`);
+  const outHotDrift = path.join(ROOT, "HOT_DRIFT.html");
+  fs.writeFileSync(outHotDrift, finalHtml, "utf8");
+  console.log(`Done! Standalone HOT_DRIFT.html size: ${(fs.statSync(outHotDrift).size / 1e6).toFixed(2)} MB`);
 }
 
 buildSingleHtml().catch((err) => {

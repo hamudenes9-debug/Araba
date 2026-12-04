@@ -4,13 +4,13 @@ import path from "path";
 import zlib from "zlib";
 
 const PORT = Number(process.env.PORT) || 5173;
-const HTML_PATH = path.join(process.cwd(), "index.html");
+const HTML_PATH = path.join(process.cwd(), "HOT_DRIFT.html");
 
 console.log("Preparing HOT DRİFT single-HTML memory cache...");
 const rawHtml = fs.readFileSync(HTML_PATH);
 const gzHtml = zlib.gzipSync(rawHtml, { level: 6 });
 console.log(
-  `Cached index.html: ${(rawHtml.length / 1e6).toFixed(2)} MB raw, ${(gzHtml.length / 1e6).toFixed(2)} MB gzipped`
+  `Cached HOT_DRIFT.html: ${(rawHtml.length / 1e6).toFixed(2)} MB raw, ${(gzHtml.length / 1e6).toFixed(2)} MB gzipped`
 );
 
 const server = http.createServer((req, res) => {
