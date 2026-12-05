@@ -65,8 +65,10 @@ motor sesine ve tekerlek rigine (`Steer_FL/FR`, `Spin_FL/FR/RL/RR`) sahiptir.
 
 ### 💰 Mağaza, para ve promo kodu
 
-Oyun **ana menü** ile açılır: **ARABA OYNA** ve **MAĞAZA**. Mağaza ayrıca oyun
-içinde `M` tuşu veya sağ üstteki 🏪 düğmesiyle açılır.
+Oyun **ana menü** ile açılır: **ARABA OYNA** ve **MAĞAZA**. Cihazına göre
+önerilen platform (PC / Mobil) otomatik seçilir; kartlardan değiştirebilirsin ve
+ARABA OYNA seçili modda başlar. Mağaza ayrıca oyun içinde `M` tuşu veya sağ
+üstteki 🏪 düğmesiyle açılır.
 
 | Araç | Sınıf | Fiyat |
 | --- | --- | --- |
