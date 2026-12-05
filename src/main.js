@@ -2,6 +2,13 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { gunzipSync } from "fflate";
+import {
+  loadAsset,
+  loadJson,
+  waitForEmbeddedTags,
+  yieldToPaint,
+  isEmbeddedBuild,
+} from "./assets/assetLoader.js";
 import { CARS_CATALOG } from "./data/carsCatalog.js";
 import { TrackCollider } from "./physics/TrackCollider.js";
 import { DriftPhysics } from "./physics/DriftPhysics.js";
@@ -9,62 +16,83 @@ import { DriftVFX } from "./vfx/DriftVFX.js";
 import { SoundEngine } from "./audio/SoundEngine.js";
 import { MultiplayerManager } from "./network/MultiplayerManager.js";
 
-// --- Embedded Asset Unpacker (100% Standalone Single-HTML Support) ---
-const assetIdMap = {
-  "./models/track_meta.json": "b64-track-meta",
-  "./models/cars_meta.json": "b64-cars-meta",
-  "./models/track_physics.bin": "b64-track-phys",
-  "./models/track.glb": "b64-track-glb",
-  "./models/nissan_r34_brian.glb": "b64-r34-glb",
-  "./models/mitsubishi_evo9_apr.glb": "b64-evo9-glb",
-  "./models/mazda_rx7_veilside.glb": "b64-rx7-glb",
-  "./models/toyota_supra_mk4.glb": "b64-supra-glb",
-  "./models/tofas_dogan_slx.glb": "b64-dogan-glb",
-  "./models/bmw_m4_comp.glb": "b64-m4-glb",
-  "./models/nissan_s15.glb": "b64-s15-glb",
-  "./models/nissan_240sx.glb": "b64-240sx-glb",
-  "./models/nissan_s14.glb": "b64-s14-glb",
-  "./models/bmw_m3_gt2.glb": "b64-bmw-glb",
-};
+// --- Dayanıklı Varlık Yükleyici (gömülü + ağ + zaman aşımı) ---
+// Gömülü base64 gzip varlıkları çözmek için fflate'in gunzipSync'ini enjekte et.
+globalThis.__HOT_DRIFT_GUNZIP__ = gunzipSync;
 
-function decodeBase64Gzip(b64Str) {
-  const clean = b64Str.trim();
-  const binStr = atob(clean);
-  const len = binStr.length;
-  const compressed = new Uint8Array(len);
-  for (let i = 0; i < len; i++) {
-    compressed[i] = binStr.charCodeAt(i);
-  }
-  const raw = gunzipSync(compressed);
-  return raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
+/** "./models/foo.glb" → "foo.glb" */
+function assetName(pathOrName) {
+  const str = String(pathOrName || "");
+  const idx = str.lastIndexOf("/");
+  return idx >= 0 ? str.slice(idx + 1) : str;
 }
 
 async function loadBinaryAsset(urlPath) {
-  const domId = assetIdMap[urlPath];
-  const el = domId ? document.getElementById(domId) : null;
-  if (el && el.textContent && el.textContent.length > 8) {
-    // Yield one frame so progress bar renders smoothly before synchronous gunzip
-    await new Promise((r) => setTimeout(r, 12));
-    const ab = decodeBase64Gzip(el.textContent);
-    // Release base64 string memory once unpacked
-    el.textContent = "";
-    return ab;
-  }
-  const res = await fetch(urlPath);
-  if (!res.ok) throw new Error(`Asset yüklenemedi: ${urlPath}`);
-  return res.arrayBuffer();
+  return loadAsset(assetName(urlPath));
 }
 
 async function loadJsonAsset(urlPath) {
-  const ab = await loadBinaryAsset(urlPath);
-  return JSON.parse(new TextDecoder().decode(new Uint8Array(ab)));
+  return loadJson(assetName(urlPath));
 }
+
+// Sağlam mod: ağır grafik özelliklerini kapatır (gölge, IBL, antialias vb.).
+// ?safe=1 parametresi veya bir yükleme hatası ile otomatik devreye girer.
+let safeGraphicMode = false;
 
 // --- DOM Elements ---
 const canvas = document.getElementById("game-canvas");
 const loadingScreen = document.getElementById("loading-screen");
 const loadingBar = document.getElementById("loading-bar");
 const loadingStatus = document.getElementById("loading-status");
+const loadingPercentEl = document.getElementById("loading-percent");
+const loadingElapsedEl = document.getElementById("loading-elapsed");
+const loadingHintEl = document.getElementById("loading-hint");
+const loadingHintTextEl = document.getElementById("loading-hint-text");
+const btnLoadingRetry = document.getElementById("btn-loading-retry");
+const btnLoadingSkip = document.getElementById("btn-loading-skip");
+
+// --- Yükleme Ekranı Durumu ---
+// Amaç: ekran ASLA "donmuş" görünmesin. Yüzde, geçen süre ve canlı durum metni
+// her adımda güncellenir; 12 saniyeden sonra kullanıcıya kaçış yolları sunulur.
+const bootStartTime = performance.now();
+let loadingProgress = 0.08;
+let loadingHintShown = false;
+let bootSucceeded = false;
+
+function setLoading(progress01, text) {
+  loadingProgress = Math.max(loadingProgress, Math.min(1, progress01));
+  const pct = Math.round(loadingProgress * 100);
+  if (loadingBar) loadingBar.style.width = `${pct}%`;
+  if (loadingPercentEl) loadingPercentEl.textContent = `%${pct}`;
+  if (text && loadingStatus) loadingStatus.textContent = text;
+}
+
+function updateLoadingClock() {
+  if (!loadingElapsedEl) return;
+  const secs = (performance.now() - bootStartTime) / 1000;
+  loadingElapsedEl.textContent = `${secs.toFixed(1)} sn`;
+  if (!bootSucceeded && !loadingHintShown && secs > 12) {
+    loadingHintShown = true;
+    loadingHintEl?.classList.remove("hidden");
+    if (loadingHintTextEl) {
+      loadingHintTextEl.textContent =
+        "Yükleme beklenenden uzun sürüyor. Tekrar deneyebilir ya da düşük grafikle hemen başlayabilirsin.";
+    }
+  }
+}
+
+function failLoading(message) {
+  setLoading(1, message);
+  loadingScreen?.classList.remove("fade-out");
+  loadingHintShown = true;
+  loadingHintEl?.classList.remove("hidden");
+  if (loadingHintTextEl) loadingHintTextEl.textContent = message;
+}
+
+// Kaçış yolları EN BAŞTA bağlanır: WebGL hiç kurulamasa bile butonlar çalışır.
+btnLoadingRetry?.addEventListener("click", () => reloadWithMode(false));
+btnLoadingSkip?.addEventListener("click", () => reloadWithMode(true));
+
 
 const mainMenuEl = document.getElementById("main-menu");
 const btnChoosePc = document.getElementById("btn-choose-pc");
@@ -128,16 +156,55 @@ const btnCopyRoom = document.getElementById("btn-copy-room");
 const mpLeaderboardEl = document.getElementById("mp-leaderboard");
 
 // --- Three.js Scene & Renderer ---
-const renderer = new THREE.WebGLRenderer({
-  canvas,
-  antialias: true,
-  powerPreference: "high-performance",
-});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// WebGL kurulamazsa script'in en başında çöküp yükleme ekranını sonsuza kadar
+// takılı bırakmak yerine anlaşılır bir hata gösteriyoruz (ya da sağlam mod).
+function createRenderer() {
+  const attempts = [
+    { antialias: true, powerPreference: "high-performance" },
+    { antialias: false, powerPreference: "default" },
+  ];
+  let lastErr = null;
+  for (const opts of attempts) {
+    try {
+      return new THREE.WebGLRenderer({ canvas, ...opts });
+    } catch (err) {
+      lastErr = err;
+      console.warn("[HOT DRİFT] WebGL bağlamı kurulamadı, daha düşük ayarla denenecek.", err);
+    }
+  }
+  throw lastErr || new Error("WebGL desteklenmiyor");
+}
+
+let renderer;
+try {
+  renderer = createRenderer();
+} catch (err) {
+  // WebGL yok: kullanıcıya net bir mesaj göster, ekranı canlı tut
+  const statusEl = document.getElementById("loading-status");
+  const hintEl = document.getElementById("loading-hint");
+  const hintTextEl = document.getElementById("loading-hint-text");
+  const barEl = document.getElementById("loading-bar");
+  if (barEl) barEl.style.width = "100%";
+  const pctEl = document.getElementById("loading-percent");
+  if (pctEl) pctEl.textContent = "%100";
+  if (statusEl) {
+    statusEl.textContent =
+      "WebGL başlatılamadı. Lütfen tarayıcıda donanım hızlandırmayı (hardware acceleration) aç ve sayfayı yenile.";
+  }
+  if (hintEl) hintEl.classList.remove("hidden");
+  if (hintTextEl) {
+    hintTextEl.textContent =
+      "Tarayıcı WebGL desteklemiyor olabilir. 'Hızlı Başlat' düşük grafik modunda yeniden dener.";
+  }
+  // Buton dinleyicileri yukarıda bağlandı; burada sadece çıkış yolu bırakıyoruz.
+  throw err;
+}
+
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !safeGraphicMode;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
@@ -160,9 +227,16 @@ skyTex.colorSpace = THREE.SRGBColorSpace;
 scene.background = skyTex;
 scene.fog = new THREE.FogExp2(0x9ec5e8, 0.0014);
 
-const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.68;
+// Ortam haritası (IBL) bazı zayıf GPU'larda kare kilitlenmesine yol açabilir:
+// başarısız olursa sessizce atla, oyun yine de açılsın.
+try {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.68;
+} catch (envErr) {
+  console.warn("[HOT DRİFT] Ortam haritası oluşturulamadı, atlanıyor.", envErr);
+  safeGraphicMode = true;
+}
 
 const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.95);
 scene.add(hemiLight);
@@ -454,29 +528,168 @@ function closeGarage() {
   garageModal.classList.add("hidden");
 }
 
-// --- GLB Parsing from Memory ---
-function parseGlbBuffer(ab) {
+// --- GLB Parsing from Memory (sağlam / robust) ---
+// Not: Eski tarayıcılarda `createImageBitmap` yoksa veya bir texture çözümü
+// takılırsa GLTFLoader'ın sözü (promise) hiç çözülmüyor ve oyun sonsuza kadar
+// yükleme ekranında kalıyordu. Burada:
+//   1. her parse işlemi zaman aşımına bağlı,
+//   2. süre aşımında dokuları atlayan "güvenli mod" ile tekrar denenir,
+//   3. ikinci deneme de olmazsa düz renkli yedek model üretilir.
+const GLB_PARSE_TIMEOUT_MS = 22000;
+
+function makeSafeTextureLoader() {
+  // Kalıcı: sağlam modda ImageBitmap yerine klasik TextureLoader kullan.
+  // (Palet/grayscale PNG'ler ve mimeType uyuşmazlıkları burada sorun çıkarmaz.)
+  const original = gltfLoader.textureLoader;
+  if (!original || original.isTextureLoader) return;
+  const fallback = new THREE.TextureLoader();
+  fallback.setCrossOrigin(gltfLoader.crossOrigin);
+  gltfLoader.textureLoader = fallback;
+}
+
+function parseGlbOnce(ab) {
   return new Promise((resolve, reject) => {
-    gltfLoader.parse(ab, "", resolve, reject);
+    try {
+      gltfLoader.parse(ab, "", resolve, reject);
+    } catch (err) {
+      reject(err);
+    }
   });
 }
 
+function withGlbTimeout(promise, ms, label) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`GLB zaman aşımı: ${label} (${ms / 1000}s)`));
+    }, ms);
+    promise.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(timer);
+        reject(e);
+      }
+    );
+  });
+}
+
+/** Basit ama her zaman çalışan yedek araç gövdesi (texture/GLB sorunları için). */
+function buildFallbackCarModel(carItem) {
+  const group = new THREE.Group();
+  group.name = "FallbackCarRoot";
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(carItem?.defaultPaint || "#e2e8f0"),
+    metalness: 0.45,
+    roughness: 0.38,
+  });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x0b1220,
+    metalness: 0.6,
+    roughness: 0.2,
+  });
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 });
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.62, 4.35), bodyMat);
+  body.position.y = 0.62;
+  body.castShadow = body.receiveShadow = true;
+  group.add(body);
+
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.52, 2.1), glassMat);
+  cabin.position.set(0, 1.12, -0.15);
+  cabin.castShadow = true;
+  group.add(cabin);
+
+  const makeWheel = (name, x, z, isFront) => {
+    const steer = new THREE.Group();
+    steer.name = `Steer_${name}`;
+    steer.position.set(x, 0.33, z);
+    const spin = new THREE.Group();
+    spin.name = `Spin_${name}`;
+    const tyre = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.24, 18), wheelMat);
+    tyre.rotation.z = Math.PI / 2;
+    tyre.castShadow = true;
+    spin.add(tyre);
+    steer.add(spin);
+    group.add(steer);
+    return isFront;
+  };
+  makeWheel("FL", 0.86, 1.36, true);
+  makeWheel("FR", -0.86, 1.36, true);
+  makeWheel("RL", 0.86, -1.36, false);
+  makeWheel("RR", -0.86, -1.36, false);
+  return group;
+}
+
+/** Son çare: hiçbir şey yüklenemezse bile oyunu oynanabilir tut. */
+function buildFallbackTrackScene() {
+  const group = new THREE.Group();
+  group.name = "FallbackTrack";
+  const asphalt = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.95 });
+  const lineMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 });
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(320, 48), asphalt);
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.02;
+  ground.receiveShadow = true;
+  group.add(ground);
+  for (let i = 0; i < 24; i++) {
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.02, 6), lineMat);
+    stripe.position.set(0, 0.01, -110 + i * 9.4);
+    group.add(stripe);
+  }
+  return group;
+}
+
+async function parseGlbBuffer(ab, label = "glb") {
+  try {
+    return await withGlbTimeout(parseGlbOnce(ab), GLB_PARSE_TIMEOUT_MS, label);
+  } catch (firstErr) {
+    console.warn(`[HOT DRİFT] ${label} ilk denemede çözülemedi, güvenli mod deneniyor.`, firstErr);
+    safeGraphicMode = true;
+    makeSafeTextureLoader();
+    try {
+      return await withGlbTimeout(parseGlbOnce(ab), GLB_PARSE_TIMEOUT_MS, `${label} (güvenli mod)`);
+    } catch (secondErr) {
+      console.error(`[HOT DRİFT] ${label} güvenli modda da çözülemedi.`, secondErr);
+      throw secondErr;
+    }
+  }
+}
+
+function prepareCarModel(model) {
+  model.traverse((obj) => {
+    if (obj.isMesh) {
+      obj.castShadow = !safeGraphicMode;
+      obj.receiveShadow = true;
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((m) => {
+          m.envMapIntensity = safeGraphicMode ? 0.75 : 1.15;
+        });
+      }
+    }
+  });
+  return model;
+}
+
+/**
+ * Araç modelini yükler. Hiçbir koşulda fırlatmaz: GLB bozuksa / texture
+ * çözülemezse düz renkli yedek gövde ile devam eder, oyun kilitlenmez.
+ */
 async function loadCarModel(carItem) {
   if (loadedCarCache.has(carItem.id)) {
     return loadedCarCache.get(carItem.id);
   }
-  const ab = await loadBinaryAsset(carItem.file);
-  const gltf = await parseGlbBuffer(ab);
-  const model = gltf.scene;
-  model.traverse((obj) => {
-    if (obj.isMesh) {
-      obj.castShadow = true;
-      obj.receiveShadow = true;
-      if (obj.material) {
-        obj.material.envMapIntensity = 1.15;
-      }
-    }
-  });
+  let model;
+  try {
+    const ab = await loadAsset(assetName(carItem.file));
+    const gltf = await parseGlbBuffer(ab, carItem.file);
+    model = prepareCarModel(gltf.scene);
+  } catch (err) {
+    console.error(`[HOT DRİFT] ${carItem.name} yüklenemedi, yedek gövde kullanılıyor.`, err);
+    model = prepareCarModel(buildFallbackCarModel(carItem));
+  }
   if (carItem.paintableMaterial && carPaintMap[carItem.id]) {
     applyPaintToModel(model, carItem.paintableMaterial, carPaintMap[carItem.id]);
   }
@@ -515,17 +728,23 @@ async function selectCarByIndex(idx) {
   }
 }
 
+/**
+ * Ana menü açıldıktan sonra kalan araçları arka planda sırayla yükler.
+ * Kullanıcı menüde/garajda takılmadan 10 aracın tamamı hazır olur; ilk turda
+ * vitrin aracı zaten yüklü olduğu için oyun anında oynanabilir.
+ */
 async function preloadRemainingCarsSequentially() {
+  if (loadState.backgroundLoaded) return;
   for (let i = 0; i < CARS_CATALOG.length; i++) {
-    if (i !== currentCarIdx) {
-      await new Promise((r) => setTimeout(r, 120));
-      try {
-        await loadCarModel(CARS_CATALOG[i]);
-      } catch {
-        // Ignore background preload error
-      }
+    if (loadedCarCache.has(CARS_CATALOG[i].id)) continue;
+    await yieldToPaint(60);
+    try {
+      await loadCarModel(CARS_CATALOG[i]);
+    } catch {
+      // Arka plan ön yükleme hatası: ilgili araç seçildiğinde yedek gövde devreye girer
     }
   }
+  loadState.backgroundLoaded = true;
 }
 
 function showCallout(text, color = "#38bdf8") {
@@ -1052,22 +1271,66 @@ function updateHUD(dt) {
 }
 
 // --- Bootstrapping ---
-async function initGame() {
+// Hedef: yükleme ekranı ASLA takılı kalmasın.
+//   • Ana menü için sadece pist + vitrindeki araç gerekir (hızlı yol).
+//   • Diğer 9 araç ana menü açıldıktan sonra arka planda yüklenir.
+//   • Her adım zaman aşımına ve yedek plana sahiptir.
+//   • Sağlam mod: gölgeler/kaplama kalitesi düşer, oyun her hâlükârda açılır.
+const ALL_CAR_FILES = CARS_CATALOG.map((car) => assetName(car.file));
+const STARTUP_CAR_FILES = ["nissan_r34_brian.glb"];
+const TRACK_FILES = ["track.glb", "track_meta.json", "cars_meta.json", "track_physics.bin"];
+
+const loadState = {
+  booting: false,
+  assetsReady: false,
+  backgroundLoaded: false,
+  safeMode: false,
+};
+
+function showLoadingHint(text) {
+  loadingHintShown = true;
+  loadingHintEl?.classList.remove("hidden");
+  if (loadingHintTextEl) loadingHintTextEl.textContent = text;
+}
+
+async function bootApplication({ safeMode = false } = {}) {
+  if (loadState.booting) return;
+  loadState.booting = true;
+  bootSucceeded = false;
+  if (safeMode) {
+    safeGraphicMode = true;
+    loadState.safeMode = true;
+    makeSafeTextureLoader();
+  }
+  loadingScreen?.classList.remove("fade-out");
+
   try {
-    loadingStatus.textContent = "HOT DRİFT fizik motoru hazırlanıyor...";
-    loadingBar.style.width = "18%";
+    setLoading(0.1, "Yükleme ekranı hazır. Pist ve araç verileri okunuyor...");
+    await yieldToPaint();
 
-    const [metaRes, carsMetaRes, physBufRes] = await Promise.all([
-      loadJsonAsset("./models/track_meta.json"),
-      loadJsonAsset("./models/cars_meta.json"),
-      loadBinaryAsset("./models/track_physics.bin"),
+    // 1) Gömülü varlık etiketlerinin DOM'a akmasını bekle (canlı ilerleme)
+    if (isEmbeddedBuild()) {
+      setLoading(0.14, "3D varlıklar hazırlanıyor...");
+      await waitForEmbeddedTags([...TRACK_FILES, ...STARTUP_CAR_FILES], {
+        onProgress: (ratio, present, total) => {
+          setLoading(0.14 + ratio * 0.2, `3D varlıklar hazırlanıyor... (${present}/${total})`);
+        },
+        timeoutMs: 20000,
+      });
+    }
+
+    // 2) Pist verileri + fizik
+    setLoading(0.36, "Cougar Circuit pist verisi çözülüyor...");
+    const [trackMetaRes, carsMetaRes, physBuf] = await Promise.all([
+      loadJsonAsset("track_meta.json"),
+      loadJsonAsset("cars_meta.json"),
+      loadBinaryAsset("track_physics.bin"),
     ]);
-
-    trackMeta = metaRes;
+    trackMeta = trackMetaRes;
     carsMeta = carsMetaRes;
     initMinimapBounds(trackMeta.roadMinimapPoints);
 
-    collider = new TrackCollider(physBufRes, trackMeta);
+    collider = new TrackCollider(physBuf, trackMeta);
     physics = new DriftPhysics(collider, trackMeta.spawn);
     vfx = new DriftVFX(scene);
     mpManager = new MultiplayerManager({
@@ -1079,45 +1342,64 @@ async function initGame() {
       onCallout: showCallout,
     });
 
-    loadingStatus.textContent = "Cougar Circuit 3D Drift Pisti açılıyor...";
-    loadingBar.style.width = "48%";
-
-    const trackAb = await loadBinaryAsset("./models/track.glb");
-    loadingBar.style.width = "72%";
-    const trackGltf = await parseGlbBuffer(trackAb);
-
-    trackGltf.scene.traverse((obj) => {
-      if (obj.isMesh) {
-        obj.receiveShadow = true;
-        if (obj.geometry.attributes.position.count < 8000) {
-          obj.castShadow = true;
+    // 3) Pist 3D modeli
+    setLoading(0.48, "Cougar Circuit 3D Drift Pisti açılıyor...");
+    await yieldToPaint();
+    try {
+      const trackAb = await loadAsset("track.glb");
+      setLoading(0.62, "Pist dokuları işleniyor...");
+      await yieldToPaint();
+      const trackGltf = await parseGlbBuffer(trackAb, "track.glb");
+      trackGltf.scene.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.receiveShadow = true;
+          if (!safeGraphicMode && obj.geometry.attributes.position.count < 8000) {
+            obj.castShadow = true;
+          }
         }
-      }
-    });
-    scene.add(trackGltf.scene);
+      });
+      scene.add(trackGltf.scene);
+    } catch (trackErr) {
+      console.error("[HOT DRİFT] Pist modeli yüklenemedi, basit pist kullanılıyor.", trackErr);
+      showLoadingHint("Pist modeli yüklenemedi — basit pist ile devam ediliyor.");
+      scene.add(buildFallbackTrackScene());
+    }
 
-    loadingStatus.textContent = "Nissan Skyline GT-R R34 sahneye alınıyor...";
-    loadingBar.style.width = "88%";
-
+    // 4) Vitrin aracı (ana menü için gerekli tek araç)
+    setLoading(0.8, "Nissan Skyline GT-R R34 sahneye alınıyor...");
+    await yieldToPaint();
     buildGarageUI();
-    await selectCarByIndex(0);
+    try {
+      await selectCarByIndex(0);
+    } catch (carErr) {
+      console.error("[HOT DRİFT] Vitrin aracı yüklenemedi, yedek gövde.", carErr);
+      const fallback = prepareCarModel(buildFallbackCarModel(CARS_CATALOG[0]));
+      activeCarBodyTilt.add(fallback);
+      wheelRig = {
+        steerFL: fallback.getObjectByName("Steer_FL"),
+        steerFR: fallback.getObjectByName("Steer_FR"),
+        spinFL: fallback.getObjectByName("Spin_FL"),
+        spinFR: fallback.getObjectByName("Spin_FR"),
+        spinRL: fallback.getObjectByName("Spin_RL"),
+        spinRR: fallback.getObjectByName("Spin_RR"),
+      };
+    }
     physics.respawn(trackMeta.spawn);
 
-    // Position showcase camera immediately so first frame looks awesome
     camPosSmooth.set(physics.x + 4.5, physics.y + 1.75, physics.z + 3.5);
     camTargetSmooth.set(physics.x, physics.y + 0.55, physics.z);
 
-    loadingBar.style.width = "100%";
-    loadingStatus.textContent = "HOT DRİFT Hazır!";
-
+    // 5) Kontroller + ana menü
+    setLoading(0.94, "Kontroller ve ana menü hazırlanıyor...");
+    await yieldToPaint();
     setupControls();
 
-    // Open Main Menu (PC vs Mobile Selection)
     mainMenuEl.classList.remove("hidden");
-    setTimeout(() => {
-      loadingScreen.classList.add("fade-out");
-      preloadRemainingCarsSequentially();
-    }, 260);
+    document.body.classList.add("menu-open");
+    setLoading(1, "HOT DRİFT Hazır!");
+    loadState.assetsReady = true;
+    bootSucceeded = true;
+    setTimeout(() => loadingScreen.classList.add("fade-out"), 200);
 
     window.__HOT_DRIFT__ = {
       physics,
@@ -1131,62 +1413,109 @@ async function initGame() {
       closeMpModal,
       getPlatformMode: () => platformMode,
       getCurrentCar: () => CARS_CATALOG[currentCarIdx],
+      getLoadState: () => ({ ...loadState, loadingProgress }),
+      retryBoot: () => reloadWithMode(false),
+      bootSafeMode: () => reloadWithMode(true),
     };
 
-    let lastTime = performance.now();
-    let minimapTick = 0;
-    function animate(now) {
-      requestAnimationFrame(animate);
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
-
-      const anyOverlayPause = mainMenuOpen || garageOpen || mpModalOpen;
-      if (!anyOverlayPause) {
-        physics.update(dt, input);
-      }
-
-      const curCar = CARS_CATALOG[currentCarIdx];
-      mpManager.update(dt, physics, curCar, carPaintMap[curCar.id] || "");
-
-      updateCarTransformAndCamera(dt);
-
-      vfx.update(
-        dt,
-        physics,
-        activeCarWrapper,
-        curCar,
-        carsMeta[curCar.id]?.wheels,
-        !anyOverlayPause && input.handbrake
-      );
-      sound.update(
-        physics,
-        anyOverlayPause ? 0 : input.up ? 1 : 0,
-        !anyOverlayPause && input.handbrake ? 1 : 0
-      );
-      updateHUD(dt);
-
-      minimapTick++;
-      if (minimapTick % 2 === 0) drawMinimap();
-      if (minimapTick % 12 === 0 && mpLeaderboardEl && !mpHudCard.classList.contains("hidden")) {
-        const rows = mpManager.getLeaderboard(physics).slice(0, 6);
-        mpLeaderboardEl.innerHTML = rows
-          .map(
-            (r, idx) =>
-              `<div class="mp-lb-row ${r.isMe ? "me" : ""}">
-                <span>#${idx + 1} ${r.drifting ? "🔥 " : ""}${r.name}</span>
-                <strong>${r.score.toLocaleString("tr-TR")}</strong>
-              </div>`
-          )
-          .join("");
-      }
-
-      renderer.render(scene, camera);
-    }
-    requestAnimationFrame(animate);
+    startRenderLoop();
+    preloadRemainingCarsSequentially();
   } catch (err) {
     console.error("HOT DRİFT init error:", err);
-    loadingStatus.textContent = `Hata: ${err.message}`;
+    // Son çare: oyunu sağlam modda yeniden başlat
+    if (!safeGraphicMode) {
+      showLoadingHint("Yükleme tamamlanamadı. Oyun sağlam modda yeniden başlatılıyor...");
+      setTimeout(() => reloadWithMode(true), 900);
+    } else {
+      failLoading(`Hata: ${err?.message || err}. "Tekrar Dene" ile yeniden başlatabilirsin.`);
+    }
+  } finally {
+    loadState.booting = false;
   }
 }
 
-initGame();
+function reloadWithMode(safeMode) {
+  try {
+    const url = new URL(window.location.href);
+    if (safeMode) url.searchParams.set("safe", "1");
+    else url.searchParams.delete("safe");
+    window.location.replace(url.toString());
+  } catch {
+    window.location.reload();
+  }
+}
+
+let renderLoopStarted = false;
+function startRenderLoop() {
+  if (renderLoopStarted) return;
+  renderLoopStarted = true;
+
+  let lastTime = performance.now();
+  let minimapTick = 0;
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    updateLoadingClock();
+    if (!loadState.assetsReady) return; // menü açılmadan sahne çizilmez
+
+    const anyOverlayPause = mainMenuOpen || garageOpen || mpModalOpen;
+    if (!anyOverlayPause) {
+      physics.update(dt, input);
+    }
+
+    const curCar = CARS_CATALOG[currentCarIdx];
+    mpManager?.update(dt, physics, curCar, carPaintMap[curCar.id] || "");
+
+    updateCarTransformAndCamera(dt);
+
+    vfx?.update(
+      dt,
+      physics,
+      activeCarWrapper,
+      curCar,
+      carsMeta[curCar.id]?.wheels,
+      !anyOverlayPause && input.handbrake
+    );
+    sound.update(
+      physics,
+      anyOverlayPause ? 0 : input.up ? 1 : 0,
+      !anyOverlayPause && input.handbrake ? 1 : 0
+    );
+    updateHUD(dt);
+
+    minimapTick++;
+    if (minimapTick % 2 === 0) drawMinimap();
+    if (minimapTick % 12 === 0 && mpLeaderboardEl && !mpHudCard.classList.contains("hidden")) {
+      const rows = mpManager.getLeaderboard(physics).slice(0, 6);
+      mpLeaderboardEl.innerHTML = rows
+        .map(
+          (r, idx) =>
+            `<div class="mp-lb-row ${r.isMe ? "me" : ""}">
+              <span>#${idx + 1} ${r.drifting ? "🔥 " : ""}${r.name}</span>
+              <strong>${r.score.toLocaleString("tr-TR")}</strong>
+            </div>`
+        )
+        .join("");
+    }
+
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(animate);
+}
+
+// Görünürlük değişince saati tazele (arka planda kalan sekme yanlış ipucu göstermesin)
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) updateLoadingClock();
+});
+
+// Sağlam mod URL parametresi: ?safe=1
+const bootUrl = new URL(window.location.href);
+if (bootUrl.searchParams.get("safe") === "1") {
+  safeGraphicMode = true;
+  loadState.safeMode = true;
+}
+
+bootApplication({ safeMode: loadState.safeMode });

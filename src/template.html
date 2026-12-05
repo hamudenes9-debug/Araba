@@ -6,6 +6,9 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
+    <!-- Tek dosya (standalone) derlemesinde varlıklar HTML içine gömülüdür.
+         Bu işaret, yükleyicinin etiketleri beklemesi gerektiğini anlamasını sağlar. -->
+    <meta name="hot-drift-assets" content="embedded" />
     <title>HOT DRİFT — 3D Online Drift Oyunu (PC &amp; Mobil • 10 Araç)</title>
     <!-- INLINE_CSS -->
   </head>
@@ -21,10 +24,19 @@
         <div class="progress-track">
           <div id="loading-bar" class="progress-fill"></div>
         </div>
+        <div class="progress-meta">
+          <span id="loading-percent">%8</span>
+          <span id="loading-elapsed">0.0 sn</span>
+        </div>
         <div class="loader-tips">
           <span>🏎️ 10 Efsane 3D Drift Aracı</span>
           <span>🌐 Online Multiplayer (WebRTC)</span>
           <span>💻 PC &amp; 📱 Mobil Uyumlu</span>
+        </div>
+        <div id="loading-hint" class="loading-hint hidden">
+          <span id="loading-hint-text">Yükleme beklenenden uzun sürüyor…</span>
+          <button id="btn-loading-retry" type="button">⟳ TEKRAR DENE</button>
+          <button id="btn-loading-skip" type="button">HIZLI BAŞLAT (DÜŞÜK GRAFİK)</button>
         </div>
       </div>
     </div>
@@ -341,7 +353,14 @@
       </div>
     </div>
 
-    <!-- EMBEDDED_ASSETS -->
+    <!--
+      ÖNEMLİ: JS bundle'ı gömülü varlıklardan (EMBEDDED_ASSETS) ÖNCE gelir.
+      Böylece tarayıcı yükleme ekranını boyar boyamaz oyun motoru çalışmaya başlar,
+      ilerleme çubuğu canlı güncellenir ve kalan varlıklar arka planda akarken
+      ana menü çok daha hızlı açılır. (Eski sürümde 47 MB varlık JS'ten önce
+      geldiği için ekran donuyormuş gibi görünüyordu.)
+    -->
     <!-- INLINE_JS -->
+    <!-- EMBEDDED_ASSETS -->
   </body>
 </html>

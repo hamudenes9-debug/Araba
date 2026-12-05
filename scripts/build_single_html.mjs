@@ -68,6 +68,19 @@ async function buildSingleHtml() {
   const outHotDrift = path.join(ROOT, "HOT_DRIFT.html");
   fs.writeFileSync(outHotDrift, finalHtml, "utf8");
   console.log(`Done! Standalone HOT_DRIFT.html size: ${(fs.statSync(outHotDrift).size / 1e6).toFixed(2)} MB`);
+
+  // --- Geliştirme / önizleme sürümü -------------------------------------
+  // Aynı oyun, ama 3D varlıklar HTML'e gömülmez: tarayıcı bunları ./models/
+  // üzerinden ayrı ayrı (paralel, önbelleklenebilir) indirir. Böylece canlı
+  // önizlemede ilk açılış çok daha hızlı olur ve dev sunucu 12 MB'lık tek
+  // dosyayı her seferinde yeniden göndermek zorunda kalmaz.
+  const devHtml = templateHtml
+    .replace("<!-- INLINE_CSS -->", () => `<style>\n${cssText}\n</style>`)
+    .replace("<!-- EMBEDDED_ASSETS -->", () => "")
+    .replace("<!-- INLINE_JS -->", () => `<script>\n${safeJs}\n</script>`)
+    .replace('<meta name="hot-drift-assets" content="embedded" />', '<meta name="hot-drift-assets" content="external" />');
+  fs.writeFileSync(path.join(ROOT, "index.html"), devHtml, "utf8");
+  console.log(`Done! Dev/preview index.html size: ${(fs.statSync(path.join(ROOT, "index.html")).size / 1e6).toFixed(2)} MB (varlıklar ./models/ altından)`);
 }
 
 buildSingleHtml().catch((err) => {
