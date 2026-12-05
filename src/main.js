@@ -14,6 +14,9 @@ const assetIdMap = {
   "./models/cars_meta.json": "b64-cars-meta",
   "./models/track_physics.bin": "b64-track-phys",
   "./models/track.glb": "b64-track-glb",
+  "./models/toyota_supra_mk4.glb": "b64-supra-glb",
+  "./models/tofas_dogan_slx.glb": "b64-dogan-glb",
+  "./models/bmw_m4_comp.glb": "b64-m4-glb",
   "./models/nissan_s15.glb": "b64-s15-glb",
   "./models/nissan_240sx.glb": "b64-240sx-glb",
   "./models/nissan_s14.glb": "b64-s14-glb",
@@ -220,7 +223,11 @@ shadowPlane.position.y = 0.03;
 activeCarWrapper.add(shadowPlane);
 
 let wheelRig = { steerFL: null, steerFR: null, spinFL: null, spinFR: null, spinRL: null, spinRR: null };
-let s14CurrentHex = CARS_CATALOG[2].defaultPaint;
+const carPaintMap = {};
+CARS_CATALOG.forEach((c) => {
+  if (c.defaultPaint) carPaintMap[c.id] = c.defaultPaint;
+});
+const paintTitleLabel = document.getElementById("paint-title-label");
 let calloutHideTimer = 0;
 
 const input = {
@@ -329,18 +336,22 @@ function updateGarageHighlight() {
   cards.forEach((c, i) => c.classList.toggle("selected", i === currentCarIdx));
 
   const activeCar = CARS_CATALOG[currentCarIdx];
-  if (activeCar.paintPresets) {
+  if (activeCar.paintPresets && activeCar.paintableMaterial) {
     paintRowEl.classList.remove("hidden");
+    if (paintTitleLabel) {
+      paintTitleLabel.textContent = `🎨 ${activeCar.name} Rengi:`;
+    }
+    const curHex = carPaintMap[activeCar.id] || activeCar.defaultPaint;
     paintSwatchesEl.innerHTML = "";
     activeCar.paintPresets.forEach((sw) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = `swatch-btn ${sw.hex.toLowerCase() === s14CurrentHex.toLowerCase() ? "active" : ""}`;
+      b.className = `swatch-btn ${sw.hex.toLowerCase() === curHex.toLowerCase() ? "active" : ""}`;
       b.style.background = sw.hex;
       b.title = sw.name;
       b.addEventListener("click", () => {
-        s14CurrentHex = sw.hex;
-        applyPaintToModel(loadedCarCache.get("s14"), "S14_BodyPaint", s14CurrentHex);
+        carPaintMap[activeCar.id] = sw.hex;
+        applyPaintToModel(loadedCarCache.get(activeCar.id), activeCar.paintableMaterial, sw.hex);
         updateGarageHighlight();
       });
       paintSwatchesEl.appendChild(b);
@@ -398,8 +409,8 @@ async function loadCarModel(carItem) {
       }
     }
   });
-  if (carItem.id === "s14") {
-    applyPaintToModel(model, "S14_BodyPaint", s14CurrentHex);
+  if (carItem.paintableMaterial && carPaintMap[carItem.id]) {
+    applyPaintToModel(model, carItem.paintableMaterial, carPaintMap[carItem.id]);
   }
   loadedCarCache.set(carItem.id, model);
   return model;
@@ -577,6 +588,9 @@ function setupControls() {
     if (code === "Digit2" && !ev.repeat) { selectCarByIndex(1); return; }
     if (code === "Digit3" && !ev.repeat) { selectCarByIndex(2); return; }
     if (code === "Digit4" && !ev.repeat) { selectCarByIndex(3); return; }
+    if (code === "Digit5" && !ev.repeat) { selectCarByIndex(4); return; }
+    if (code === "Digit6" && !ev.repeat) { selectCarByIndex(5); return; }
+    if (code === "Digit7" && !ev.repeat) { selectCarByIndex(6); return; }
 
     if (garageOpen) {
       if (code === "ArrowRight" || code === "KeyD") { selectCarByIndex(currentCarIdx + 1); return; }
@@ -924,7 +938,7 @@ async function initGame() {
     });
     scene.add(trackGltf.scene);
 
-    loadingStatus.textContent = "Nissan Silvia S15 Drift sahneye alınıyor...";
+    loadingStatus.textContent = "TOYOTA SUPRA MK4 sahneye alınıyor...";
     loadingBar.style.width = "88%";
 
     buildGarageUI();

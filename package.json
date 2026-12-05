@@ -1,13 +1,13 @@
 {
   "name": "hot-drift",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "HOT DRİFT - Three.js ile Tek HTML 3D Drift Oyunu (PC ve Mobil Modlu)",
+  "description": "HOT DRİFT - Three.js ile Tek HTML 3D Drift Oyunu (7 Araç, PC ve Mobil Modlu)",
   "scripts": {
     "dev": "node scripts/serve.mjs",
     "start": "node scripts/serve.mjs",
-    "prepare-assets": ".venv/bin/python scripts/build_assets.py && node scripts/build_s14_glb.mjs",
+    "prepare-assets": ".venv/bin/python scripts/build_assets.py && node scripts/build_s14_glb.mjs && .venv/bin/python scripts/build_dogan_slx.py",
     "build": "node scripts/build_single_html.mjs"
   },
   "dependencies": {

@@ -94,27 +94,28 @@ export class SoundEngine {
   }
 
   triggerTurboFlutter() {
-    if (!this.initialized || this.muted || this.engineType === "v8_gt") return;
+    if (!this.initialized || this.muted || this.engineType === "v8_gt" || this.engineType === "tofas_abarti") return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.type = "sine";
-    osc.frequency.setValueAtTime(1950, now);
-    osc.frequency.exponentialRampToValueAtTime(680, now + 0.24);
+    const startHz = this.engineType === "i6_2jz" ? 2350 : 1950;
+    osc.frequency.setValueAtTime(startHz, now);
+    osc.frequency.exponentialRampToValueAtTime(680, now + 0.26);
 
     // Classic JDM "stututu" amplitude envelope
     g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.11, now + 0.03);
+    g.gain.linearRampToValueAtTime(0.13, now + 0.03);
     g.gain.linearRampToValueAtTime(0.02, now + 0.07);
-    g.gain.linearRampToValueAtTime(0.09, now + 0.11);
+    g.gain.linearRampToValueAtTime(0.10, now + 0.11);
     g.gain.linearRampToValueAtTime(0.015, now + 0.15);
-    g.gain.linearRampToValueAtTime(0.06, now + 0.19);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+    g.gain.linearRampToValueAtTime(0.07, now + 0.19);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.27);
 
     osc.connect(g);
     g.connect(this.masterGain);
     osc.start(now);
-    osc.stop(now + 0.27);
+    osc.stop(now + 0.28);
   }
 
   update(physics, throttle, handbrake) {
@@ -122,14 +123,23 @@ export class SoundEngine {
     const now = this.ctx.currentTime;
 
     const rpmNorm = (physics.rpm - 900) / 7000;
-    const isV8 = this.engineType === "v8_gt";
-    const baseFreq = isV8 ? 46 + rpmNorm * 165 : 58 + rpmNorm * 215;
-    const subRatio = isV8 ? 0.5 : 1.5;
+    let baseFreq = 58 + rpmNorm * 215;
+    let subRatio = 1.5;
+    if (this.engineType === "v8_gt") {
+      baseFreq = 46 + rpmNorm * 165;
+      subRatio = 0.5;
+    } else if (this.engineType === "i6_2jz") {
+      baseFreq = 68 + rpmNorm * 255;
+      subRatio = 1.5;
+    } else if (this.engineType === "tofas_abarti") {
+      baseFreq = 52 + rpmNorm * 192;
+      subRatio = 2.0;
+    }
 
     this.osc1.frequency.setTargetAtTime(baseFreq, now, 0.03);
     this.osc2.frequency.setTargetAtTime(baseFreq * subRatio, now, 0.03);
     this.engineFilter.frequency.setTargetAtTime(
-      280 + rpmNorm * (throttle > 0 ? 1550 : 720),
+      280 + rpmNorm * (throttle > 0 ? 1650 : 740),
       now,
       0.04
     );
