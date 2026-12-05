@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <title>HOT DRİFT — 3D Drift Oyunu (PC &amp; Mobil)</title>
+    <title>HOT DRİFT — 3D Online Drift Oyunu (PC &amp; Mobil • 10 Araç)</title>
     <!-- INLINE_CSS -->
   </head>
   <body class="mode-pc menu-open">
@@ -15,30 +15,30 @@
     <!-- Yükleme Ekranı -->
     <div id="loading-screen">
       <div class="loader-card">
-        <div class="flame-pill">🔥 3D JDM &amp; GT DRIFT DENEYİMİ</div>
+        <div class="flame-pill">🔥 FAST &amp; FURIOUS • TOKYO DRIFT • MULTIPLAYER</div>
         <h1 class="brand-logo"><span class="hot-word">HOT</span> <span class="drift-word">DRİFT</span></h1>
-        <p id="loading-status">Cougar Circuit haritası ve araçlar çıkartılıyor...</p>
+        <p id="loading-status">Cougar Circuit haritası ve 10 efsane araç çıkartılıyor...</p>
         <div class="progress-track">
           <div id="loading-bar" class="progress-fill"></div>
         </div>
         <div class="loader-tips">
-          <span>🏎️ 7 Efsane 3D Drift Aracı</span>
-          <span>🏁 Cougar Circuit Pisti</span>
+          <span>🏎️ 10 Efsane 3D Drift Aracı</span>
+          <span>🌐 Online Multiplayer (WebRTC)</span>
           <span>💻 PC &amp; 📱 Mobil Uyumlu</span>
         </div>
       </div>
     </div>
 
-    <!-- HOT DRİFT ANA MENÜ (PC ve MOBİL AYRI SEÇİM EKRANI) -->
+    <!-- HOT DRİFT ANA MENÜ (PC, MOBİL VE MULTIPLAYER SEÇİM EKRANI) -->
     <div id="main-menu" class="main-menu-overlay hidden">
       <div class="main-menu-shell">
         <div class="menu-hero">
-          <div class="flame-pill">🔥 COUGAR CIRCUIT EDITION</div>
+          <div class="flame-pill">🔥 TOKYO DRIFT &amp; ONLINE MULTIPLAYER SÜRÜMÜ</div>
           <h1 class="brand-logo hero-size">
             <span class="hot-word">HOT</span> <span class="drift-word">DRİFT</span>
           </h1>
           <p class="menu-tagline">
-            Aracını seç, virajlara yan gir, dumanı dumana kat! Oynamak istediğin platformu seç:
+            R34, VeilSide RX-7, APR Evo IX, Supra MK4, Doğan SLX ve fazlası! Platformunu seç ve yanla:
           </p>
         </div>
 
@@ -49,13 +49,13 @@
             <div class="platform-badge">MASAÜSTÜ / LAPTOP</div>
             <h2>PC MODU</h2>
             <p>
-              Klavye kontrolleri, yüksek çözünürlüklü gölgeler ve tam ekran masaüstü yarış göstergeleri.
+              Klavye kontrolleri, yüksek çözünürlüklü gölgeler, Online Multiplayer lobi ve tam ekran yarış göstergeleri.
             </p>
             <div class="platform-keys">
               <span><kbd>WASD</kbd> Sürüş</span>
               <span><kbd>SPACE</kbd> El Freni</span>
-              <span><kbd>E</kbd> Araba Seç</span>
-              <span><kbd>SHIFT</kbd> Nitro</span>
+              <span><kbd>E</kbd> 10 Araba</span>
+              <span><kbd>P</kbd> Multiplayer</span>
             </div>
             <div class="platform-cta">PC İLE OYNA →</div>
           </button>
@@ -65,28 +65,35 @@
             <div class="platform-badge">TELEFON / TABLET</div>
             <h2>MOBİL MODU</h2>
             <p>
-              Dokunmatik gaz/fren/el freni pedalları, kaydırmalı yön kontrolü, büyük araç seçim butonu ve akıcı FPS.
+              Dokunmatik gaz/fren/drift pedalları, kaydırmalı direksiyon, Online Multiplayer oda sistemi ve akıcı 60 FPS.
             </p>
             <div class="platform-keys">
               <span>👆 Dokunmatik Pedal</span>
-              <span>🚗 Tek Tuş Garaj</span>
-              <span>⚡ Mobil 60 FPS</span>
+              <span>🚗 10 Araç Garajı</span>
+              <span>🌐 Online Oda</span>
             </div>
             <div class="platform-cta mobile-cta">MOBİL İLE OYNA →</div>
           </button>
         </div>
 
-        <!-- Ana Menü Alt Hızlı Araç & Pist Seçici -->
+        <!-- Ana Menü Alt Hızlı Araç, Pist ve Multiplayer Çubuğu -->
         <div class="menu-bottom-bar">
           <div class="menu-car-preview-bar">
             <span class="bar-label">AKTİF ARAÇ:</span>
-            <strong id="menu-car-name">TOYOTA SUPRA MK4</strong>
+            <strong id="menu-car-name">Nissan Skyline GT-R R34</strong>
             <button id="btn-menu-cycle-car" class="mini-action-btn" type="button">
-              🚗 Aracı Değiştir (E)
+              🚗 Değiştir (E)
             </button>
           </div>
+
           <div class="menu-car-preview-bar">
-            <span class="bar-label">BAŞLANGIÇ NOKTASI:</span>
+            <button id="btn-menu-mp" class="mp-highlight-btn" type="button">
+              🌐 MULTIPLAYER LOBİ (ODA KUR / KATIL)
+            </button>
+          </div>
+
+          <div class="menu-car-preview-bar">
+            <span class="bar-label">BÖLGE:</span>
             <select id="menu-spawn-select" class="menu-select">
               <option value="0">📍 Ana Düzlük</option>
               <option value="1">📍 Drift Virajları</option>
@@ -111,33 +118,37 @@
           <span class="key-pill pc-only-inline">E</span>
           <span class="key-pill mobile-only-inline">🚗</span>
           <div class="garage-trigger-text">
-            <small>ARABA SEÇ • DEĞİŞTİR</small>
-            <strong id="hud-car-name">TOYOTA SUPRA MK4</strong>
+            <small>ARABA SEÇ • 10 EFSANE</small>
+            <strong id="hud-car-name">Nissan Skyline GT-R R34</strong>
           </div>
         </button>
       </div>
 
       <div class="quick-pills">
-        <button id="btn-assist-toggle" class="pill-btn active" title="Drift Asistanı Modu (Q Tuşu)">
+        <button id="btn-open-mp" class="pill-btn mp-pill" title="Online Multiplayer &amp; Tandem Botlar (P)">
+          <span class="key-mini pc-only-inline">P</span>
+          <span id="mp-pill-label">🌐 MULTIPLAYER</span>
+        </button>
+        <button id="btn-assist-toggle" class="pill-btn active" title="Kolay Drift Modu Aç/Kapat (Q)">
           <span class="key-mini pc-only-inline">Q</span>
           <span id="assist-label">KOLAY DRİFT: AÇIK</span>
         </button>
-        <button id="btn-camera" class="pill-btn" title="Kamera Açısı (C Tuşu)">
+        <button id="btn-camera" class="pill-btn" title="Kamera Açısı Değiştir (C)">
           <span class="key-mini pc-only-inline">C</span>
           <span id="camera-label">DRİFT KAMERA</span>
         </button>
-        <button id="btn-respawn" class="pill-btn" title="Yola Sıfırla (R Tuşu)">
+        <button id="btn-respawn" class="pill-btn" title="Yola Sıfırla (R)">
           <span class="key-mini pc-only-inline">R</span>
           <span>YOLA DÖN</span>
         </button>
-        <button id="btn-mute" class="pill-btn" title="Ses Aç/Kapat (M Tuşu)">
+        <button id="btn-mute" class="pill-btn" title="Sesi Aç/Kapat (M)">
           <span class="key-mini pc-only-inline">M</span>
           <span id="mute-label">SES: AÇIK</span>
         </button>
       </div>
     </div>
 
-    <!-- Üst Orta: Canlı Drift Skoru & Açı Göstergesi -->
+    <!-- Üst Orta: Canlı Drift Skoru, Açı ve Kombo Çarpanı -->
     <div id="hud-drift-center" class="game-hud">
       <div id="drift-active-box" class="drift-box hidden">
         <div class="drift-top-row">
@@ -152,26 +163,37 @@
       <div id="drift-callout" class="drift-callout"></div>
     </div>
 
-    <!-- Üst Sağ: Toplam & Rekor Drift Skoru -->
-    <div id="hud-top-right" class="hud-panel score-summary game-hud">
-      <div class="score-block">
-        <small>TOPLAM SKOR</small>
-        <strong id="hud-total-score">0</strong>
+    <!-- Üst Sağ: Toplam Drift Puanı + Multiplayer Canlı Sıralama -->
+    <div id="hud-top-right-wrap" class="game-hud">
+      <div id="hud-top-right" class="hud-panel score-summary">
+        <div class="score-block">
+          <small>TOPLAM DRİFT PUANI</small>
+          <strong id="hud-total-score">0</strong>
+        </div>
+        <div class="score-divider"></div>
+        <div class="score-block">
+          <small>EN İYİ SERİ</small>
+          <strong id="hud-best-combo" class="accent-gold">0</strong>
+        </div>
       </div>
-      <div class="score-divider"></div>
-      <div class="score-block">
-        <small>EN İYİ SERİ</small>
-        <strong id="hud-best-combo" class="accent-gold">0</strong>
+
+      <!-- Multiplayer Oda & Canlı Oyuncu Sıralaması -->
+      <div id="mp-hud-card" class="mp-hud-card hidden">
+        <div class="mp-hud-header">
+          <span id="mp-hud-room">🌐 ONLINE LOBİ</span>
+          <button id="btn-copy-room" class="mp-copy-btn" type="button" title="Oda Kodunu Kopyala">📋 KOPYALA</button>
+        </div>
+        <div id="mp-leaderboard" class="mp-leaderboard"></div>
       </div>
     </div>
 
-    <!-- Sol Alt: Canlı Pist Mini Haritası + PC Tuş Rehberi -->
+    <!-- Sol Alt: Minimap ve Bölge Işınlanma (PC) -->
     <div id="hud-bottom-left" class="game-hud">
       <div class="minimap-card">
         <canvas id="minimap-canvas" width="210" height="148"></canvas>
         <div class="minimap-footer">
           <span>COUGAR CIRCUIT</span>
-          <select id="spawn-select" title="Pist Bölgesine Işınlan">
+          <select id="spawn-select" title="Pist Bölgesi Seç">
             <option value="0">📍 Ana Düzlük</option>
             <option value="1">📍 Drift Virajları</option>
             <option value="2">📍 Touge Dağ Etabı</option>
@@ -180,40 +202,26 @@
         </div>
       </div>
       <div class="controls-hint pc-only-flex">
-        <span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> Gaz &amp; Yön</span>
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Sürüş</span>
         <span><kbd>SPACE</kbd> El Freni</span>
         <span><kbd>SHIFT</kbd> Nitro</span>
-        <span><kbd>E</kbd> Araba Seç</span>
+        <span><kbd>E</kbd> Garaj</span>
+        <span><kbd>P</kbd> Online</span>
       </div>
     </div>
 
-    <!-- Sağ Alt: Hız, Devir (RPM), Vites & Nitro Göstergesi -->
+    <!-- Sağ Alt: Hız Göstergesi, Devir Saati, Vites ve Nitro -->
     <div id="hud-bottom-right" class="game-hud">
       <div class="tacho-card">
         <svg class="rpm-svg" viewBox="0 0 180 180">
-          <circle
-            class="rpm-bg-arc"
-            cx="90"
-            cy="90"
-            r="74"
-            stroke-dasharray="330 465"
-            stroke-dashoffset="0"
-          />
-          <circle
-            id="rpm-fg-arc"
-            class="rpm-fg-arc"
-            cx="90"
-            cy="90"
-            r="74"
-            stroke-dasharray="0 465"
-            stroke-dashoffset="0"
-          />
+          <circle class="rpm-bg-arc" cx="90" cy="90" r="74" stroke-dasharray="330 465" />
+          <circle id="rpm-fg-arc" class="rpm-fg-arc" cx="90" cy="90" r="74" stroke-dasharray="0 465" />
         </svg>
         <div class="tacho-inner">
-          <div id="hud-gear" class="gear-badge">1</div>
-          <div id="hud-speed" class="speed-value">0</div>
-          <div class="speed-unit">KM/S</div>
-          <div id="hud-rpm-text" class="rpm-sub">1000 RPM</div>
+          <span id="hud-gear" class="gear-badge">N</span>
+          <strong id="hud-speed" class="speed-value">0</strong>
+          <small class="speed-unit">KM/S</small>
+          <div id="hud-rpm-text" class="rpm-sub">900 RPM</div>
         </div>
       </div>
       <div class="nitro-bar-wrap">
@@ -229,13 +237,11 @@
 
     <!-- MOBİL MODU DOKUNMATİK KONTROLLERİ -->
     <div id="touch-controls" class="game-hud">
-      <!-- Sol Başparmak: Kaydırmalı / Dokunmatik Yön Pedi -->
       <div id="steer-pad" class="touch-left">
         <button id="touch-left-btn" data-ctrl="left" class="touch-btn steer-btn" type="button">◀</button>
         <button id="touch-right-btn" data-ctrl="right" class="touch-btn steer-btn" type="button">▶</button>
       </div>
 
-      <!-- Sağ Başparmak: Gaz, Fren, El Freni (Drift) & Nitro -->
       <div class="touch-right">
         <div class="touch-top-pedals">
           <button data-ctrl="nitro" class="touch-btn nitro-touch" type="button">🔥 NİTRO</button>
@@ -253,10 +259,10 @@
       <div class="garage-container">
         <div class="garage-header">
           <div>
-            <span class="garage-kicker">🔥 HOT DRİFT GARAJI • 7 ÖZEL DRİFT ARACI</span>
+            <span class="garage-kicker">🔥 HOT DRİFT GARAJI • 10 EFSANE DRİFT ARACI</span>
             <h2>ARABA SEÇİM EKRANI</h2>
             <p class="pc-only-block">
-              <kbd>E</kbd> tuşuna basarak sıradaki araca geçebilir, <kbd>1-7</kbd> veya kartlara tıklayarak seçebilirsiniz.
+              <kbd>E</kbd> tuşuna basarak sıradaki araca geçebilir, <kbd>1-0</kbd> veya kartlara tıklayarak seçebilirsiniz.
             </p>
             <p class="mobile-only-block">
               İstediğin drift aracına dokunarak anında seç ve piste çık!
@@ -270,6 +276,67 @@
         <div id="paint-picker-row" class="paint-row hidden">
           <span id="paint-title-label" class="paint-title">🎨 Gövde Rengi Seçimi:</span>
           <div id="paint-swatches" class="paint-swatches"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- [P] ONLINE MULTIPLAYER LOBİ MODALI (itch.io & WebRTC P2P Uyumlu) -->
+    <div id="mp-modal" class="garage-overlay hidden">
+      <div class="mp-modal-card">
+        <div class="garage-header">
+          <div>
+            <span class="garage-kicker">🌐 WEBRTC P2P • ITCH.IO &amp; TARAYICI UYUMLU</span>
+            <h2>ONLINE MULTIPLAYER &amp; TANDEM DRİFT</h2>
+            <p>Sunucu kurmadan doğrudan oda koduyla arkadaşlarınla veya hızlı lobiyle yan yana drift at!</p>
+          </div>
+          <button id="btn-close-mp" class="drive-cta-btn" type="button">PİSTE DÖN ↵</button>
+        </div>
+
+        <div class="mp-status-banner">
+          <span>DURUM:</span>
+          <strong id="mp-modal-status">Çevrimdışı (Tek Oyunculu)</strong>
+        </div>
+
+        <div class="mp-form-row">
+          <label for="mp-player-name">SÜRÜCÜ ADIN:</label>
+          <input id="mp-player-name" class="mp-input" type="text" maxlength="16" placeholder="Örn: DriftKingTR" />
+        </div>
+
+        <div class="mp-actions-grid">
+          <!-- 1. Hızlı Lobi -->
+          <div class="mp-action-box">
+            <h3>🌐 Hızlı Açık Lobi</h3>
+            <p>itch.io veya web üzerindeki açık <strong>GLOBAL1</strong> odasına tek tıkla bağlan.</p>
+            <button id="btn-mp-quick" class="mp-btn mp-btn-cyan" type="button">HIZLI LOBİYE GİR</button>
+          </div>
+
+          <!-- 2. Özel Oda Kur -->
+          <div class="mp-action-box">
+            <h3>🔑 Özel Oda Kur</h3>
+            <p>5 haneli özel oda kodu oluştur, arkadaşlarına gönder ve birlikte Tandem yap!</p>
+            <button id="btn-mp-host" class="mp-btn mp-btn-orange" type="button">YENİ ODA KUR (HOST)</button>
+          </div>
+
+          <!-- 3. Kod İle Katıl -->
+          <div class="mp-action-box">
+            <h3>🚀 Oda Kodu İle Katıl</h3>
+            <div class="mp-join-inline">
+              <input id="mp-room-input" class="mp-input code-input" type="text" maxlength="8" placeholder="KOD (Örn: DRF42)" />
+              <button id="btn-mp-join" class="mp-btn mp-btn-green" type="button">KATIL</button>
+            </div>
+          </div>
+
+          <!-- 4. AI Tandem Drift Rakipleri -->
+          <div class="mp-action-box">
+            <h3>🤖 Tokyo Drift Tandem Botlar</h3>
+            <p>Piste <strong>Han (RX-7)</strong>, <strong>Brian (R34)</strong> ve <strong>Sean (Evo IX)</strong> botlarını ekle!</p>
+            <button id="btn-mp-bots" class="mp-btn mp-btn-gold" type="button">BOT RAKİPLERİ AÇ</button>
+          </div>
+        </div>
+
+        <div class="mp-footer-row">
+          <small>💡 İpucu: Başka bir aracın 15m yakınında yanlayarak <strong>🔥 TANDEM DRİFT +2X BONUS</strong> kazanırsın!</small>
+          <button id="btn-mp-leave" class="mini-action-btn" type="button">Bağlantıyı Kes</button>
         </div>
       </div>
     </div>

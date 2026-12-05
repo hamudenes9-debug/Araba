@@ -131,6 +131,11 @@ export class SoundEngine {
     } else if (this.engineType === "i6_2jz") {
       baseFreq = 68 + rpmNorm * 255;
       subRatio = 1.5;
+    } else if (this.engineType === "rotary_13b") {
+      // High-revving 13B Twin-Rotor Wankel scream + slight brap modulation at low RPM
+      const brap = rpmNorm < 0.18 ? Math.sin(now * 36) * 8 : 0;
+      baseFreq = 86 + rpmNorm * 315 + brap;
+      subRatio = 1.333;
     } else if (this.engineType === "tofas_abarti") {
       baseFreq = 52 + rpmNorm * 192;
       subRatio = 2.0;

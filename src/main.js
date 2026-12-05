@@ -7,6 +7,7 @@ import { TrackCollider } from "./physics/TrackCollider.js";
 import { DriftPhysics } from "./physics/DriftPhysics.js";
 import { DriftVFX } from "./vfx/DriftVFX.js";
 import { SoundEngine } from "./audio/SoundEngine.js";
+import { MultiplayerManager } from "./network/MultiplayerManager.js";
 
 // --- Embedded Asset Unpacker (100% Standalone Single-HTML Support) ---
 const assetIdMap = {
@@ -14,6 +15,9 @@ const assetIdMap = {
   "./models/cars_meta.json": "b64-cars-meta",
   "./models/track_physics.bin": "b64-track-phys",
   "./models/track.glb": "b64-track-glb",
+  "./models/nissan_r34_brian.glb": "b64-r34-glb",
+  "./models/mitsubishi_evo9_apr.glb": "b64-evo9-glb",
+  "./models/mazda_rx7_veilside.glb": "b64-rx7-glb",
   "./models/toyota_supra_mk4.glb": "b64-supra-glb",
   "./models/tofas_dogan_slx.glb": "b64-dogan-glb",
   "./models/bmw_m4_comp.glb": "b64-m4-glb",
@@ -104,6 +108,25 @@ const nitroFill = document.getElementById("nitro-fill");
 const minimapCanvas = document.getElementById("minimap-canvas");
 const minimapCtx = minimapCanvas.getContext("2d");
 
+// Multiplayer DOM
+const mpModal = document.getElementById("mp-modal");
+const btnMenuMp = document.getElementById("btn-menu-mp");
+const btnOpenMp = document.getElementById("btn-open-mp");
+const btnCloseMp = document.getElementById("btn-close-mp");
+const mpPillLabel = document.getElementById("mp-pill-label");
+const mpModalStatus = document.getElementById("mp-modal-status");
+const mpPlayerNameInput = document.getElementById("mp-player-name");
+const mpRoomInput = document.getElementById("mp-room-input");
+const btnMpQuick = document.getElementById("btn-mp-quick");
+const btnMpHost = document.getElementById("btn-mp-host");
+const btnMpJoin = document.getElementById("btn-mp-join");
+const btnMpBots = document.getElementById("btn-mp-bots");
+const btnMpLeave = document.getElementById("btn-mp-leave");
+const mpHudCard = document.getElementById("mp-hud-card");
+const mpHudRoom = document.getElementById("mp-hud-room");
+const btnCopyRoom = document.getElementById("btn-copy-room");
+const mpLeaderboardEl = document.getElementById("mp-leaderboard");
+
 // --- Three.js Scene & Renderer ---
 const renderer = new THREE.WebGLRenderer({
   canvas,
@@ -180,11 +203,13 @@ let trackMeta = null;
 let collider = null;
 let physics = null;
 let vfx = null;
+let mpManager = null;
 const sound = new SoundEngine();
 
 let platformMode = "pc"; // "pc" | "mobile"
 let mainMenuOpen = true;
 let garageOpen = false;
+let mpModalOpen = false;
 let currentCarIdx = 0;
 
 let activeCarWrapper = new THREE.Group();
@@ -281,10 +306,53 @@ function startGameWithMode(mode) {
 function openMainMenu() {
   mainMenuOpen = true;
   garageOpen = false;
+  mpModalOpen = false;
   garageModal.classList.add("hidden");
+  mpModal.classList.add("hidden");
   mainMenuEl.classList.remove("hidden");
   document.body.classList.add("menu-open");
   clearInputs();
+}
+
+function openMpModal() {
+  garageOpen = false;
+  garageModal.classList.add("hidden");
+  mpModalOpen = true;
+  mpModal.classList.remove("hidden");
+  if (mpManager && !mpPlayerNameInput.value) {
+    mpPlayerNameInput.value = mpManager.playerName;
+  }
+  clearInputs();
+}
+
+function closeMpModal() {
+  mpModalOpen = false;
+  mpModal.classList.add("hidden");
+}
+
+function handleMpStatusUpdate(info) {
+  if (mpModalStatus) mpModalStatus.textContent = info.statusText;
+  const activeAny = info.connected || info.botsEnabled || info.playerCount > 1;
+  btnOpenMp?.classList.toggle("online", activeAny);
+  if (mpPillLabel) {
+    mpPillLabel.textContent = info.roomCode
+      ? `🌐 ODA: ${info.roomCode} (${info.playerCount})`
+      : info.botsEnabled
+      ? `🤖 TANDEM (${info.playerCount})`
+      : "🌐 MULTIPLAYER";
+  }
+  if (btnMpBots) {
+    btnMpBots.textContent = info.botsEnabled ? "BOT RAKİPLERİ KAPAT" : "BOT RAKİPLERİ AÇ";
+  }
+  if (mpHudCard) {
+    mpHudCard.classList.toggle("hidden", !activeAny);
+  }
+  if (mpHudRoom) {
+    mpHudRoom.textContent = info.roomCode ? `🌐 ODA: ${info.roomCode}` : "🤖 TANDEM DRİFT";
+  }
+  if (btnCopyRoom) {
+    btnCopyRoom.style.display = info.roomCode ? "inline-block" : "none";
+  }
 }
 
 // --- Garage UI ---
@@ -512,6 +580,16 @@ function drawMinimap() {
   minimapCtx.arc(toMapX(trackMeta.spawn.x), toMapY(trackMeta.spawn.z), 3.5, 0, Math.PI * 2);
   minimapCtx.fill();
 
+  // Draw online players & Tandem bots on minimap
+  if (mpManager) {
+    for (const r of mpManager.remotes.values()) {
+      minimapCtx.fillStyle = r.isBot ? "#fbbf24" : "#a855f7";
+      minimapCtx.beginPath();
+      minimapCtx.arc(toMapX(r.curX), toMapY(r.curZ), 3.8, 0, Math.PI * 2);
+      minimapCtx.fill();
+    }
+  }
+
   const px = toMapX(physics.x);
   const py = toMapY(physics.z);
   const ang = Math.atan2(Math.cos(physics.heading), Math.sin(physics.heading));
@@ -558,18 +636,87 @@ function setupControls() {
 
   btnOpenMenu.addEventListener("click", () => openMainMenu());
 
+  // Multiplayer UI buttons
+  btnMenuMp?.addEventListener("click", () => {
+    sound.init();
+    openMpModal();
+  });
+  btnOpenMp?.addEventListener("click", () => {
+    sound.init();
+    if (mpModalOpen) closeMpModal();
+    else openMpModal();
+  });
+  btnCloseMp?.addEventListener("click", () => closeMpModal());
+
+  btnMpQuick?.addEventListener("click", () => {
+    mpManager?.quickJoinPublic(mpPlayerNameInput.value);
+    if (mainMenuOpen) startGameWithMode(platformMode);
+    closeMpModal();
+  });
+  btnMpHost?.addEventListener("click", () => {
+    mpManager?.hostRoom(mpPlayerNameInput.value);
+    if (mainMenuOpen) startGameWithMode(platformMode);
+    closeMpModal();
+  });
+  btnMpJoin?.addEventListener("click", () => {
+    if (!mpRoomInput.value.trim()) {
+      mpRoomInput.focus();
+      return;
+    }
+    mpManager?.joinRoom(mpRoomInput.value, mpPlayerNameInput.value);
+    if (mainMenuOpen) startGameWithMode(platformMode);
+    closeMpModal();
+  });
+  btnMpBots?.addEventListener("click", () => {
+    if (mpManager) mpManager.setBotsEnabled(!mpManager.botsEnabled);
+    if (mainMenuOpen) startGameWithMode(platformMode);
+    closeMpModal();
+  });
+  btnMpLeave?.addEventListener("click", () => {
+    mpManager?.disconnect();
+    mpManager?.setBotsEnabled(false);
+  });
+  btnCopyRoom?.addEventListener("click", () => {
+    if (mpManager?.roomCode && navigator.clipboard) {
+      navigator.clipboard.writeText(mpManager.roomCode).catch(() => {});
+      showCallout(`ODA KODU KOPYALANDI: ${mpManager.roomCode}`, "#00e5ff");
+    }
+  });
+
   window.addEventListener("keydown", (ev) => {
+    if (ev.target && (ev.target.tagName === "INPUT" || ev.target.tagName === "SELECT")) {
+      if (ev.code === "Escape") {
+        ev.target.blur();
+        closeMpModal();
+      }
+      return;
+    }
+
     sound.init();
     const code = ev.code;
 
-    // On Main Menu: E cycles preview car, Enter starts PC mode
+    if (mpModalOpen) {
+      if (code === "Escape" || code === "KeyP") closeMpModal();
+      return;
+    }
+
+    // On Main Menu: E cycles preview car, P opens Multiplayer, Enter starts PC mode
     if (mainMenuOpen) {
       if (code === "KeyE" && !ev.repeat) {
         ev.preventDefault();
         selectCarByIndex(currentCarIdx + 1);
+      } else if (code === "KeyP" && !ev.repeat) {
+        openMpModal();
       } else if (code === "Enter" && !ev.repeat) {
         startGameWithMode("pc");
       }
+      return;
+    }
+
+    // [P] KEY: Open Multiplayer Lobby!
+    if (code === "KeyP" && !ev.repeat) {
+      ev.preventDefault();
+      openMpModal();
       return;
     }
 
@@ -591,6 +738,9 @@ function setupControls() {
     if (code === "Digit5" && !ev.repeat) { selectCarByIndex(4); return; }
     if (code === "Digit6" && !ev.repeat) { selectCarByIndex(5); return; }
     if (code === "Digit7" && !ev.repeat) { selectCarByIndex(6); return; }
+    if (code === "Digit8" && !ev.repeat) { selectCarByIndex(7); return; }
+    if (code === "Digit9" && !ev.repeat) { selectCarByIndex(8); return; }
+    if (code === "Digit0" && !ev.repeat) { selectCarByIndex(9); return; }
 
     if (garageOpen) {
       if (code === "ArrowRight" || code === "KeyD") { selectCarByIndex(currentCarIdx + 1); return; }
@@ -920,6 +1070,14 @@ async function initGame() {
     collider = new TrackCollider(physBufRes, trackMeta);
     physics = new DriftPhysics(collider, trackMeta.spawn);
     vfx = new DriftVFX(scene);
+    mpManager = new MultiplayerManager({
+      scene,
+      collider,
+      trackMeta,
+      loadCarModelById: loadCarModel,
+      onStatusChange: handleMpStatusUpdate,
+      onCallout: showCallout,
+    });
 
     loadingStatus.textContent = "Cougar Circuit 3D Drift Pisti açılıyor...";
     loadingBar.style.width = "48%";
@@ -938,7 +1096,7 @@ async function initGame() {
     });
     scene.add(trackGltf.scene);
 
-    loadingStatus.textContent = "TOYOTA SUPRA MK4 sahneye alınıyor...";
+    loadingStatus.textContent = "Nissan Skyline GT-R R34 sahneye alınıyor...";
     loadingBar.style.width = "88%";
 
     buildGarageUI();
@@ -963,11 +1121,14 @@ async function initGame() {
 
     window.__HOT_DRIFT__ = {
       physics,
+      mpManager,
       selectCarByIndex,
       startGameWithMode,
       openMainMenu,
       openGarage,
       closeGarage,
+      openMpModal,
+      closeMpModal,
       getPlatformMode: () => platformMode,
       getCurrentCar: () => CARS_CATALOG[currentCarIdx],
     };
@@ -979,30 +1140,45 @@ async function initGame() {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
-      if (!mainMenuOpen && !garageOpen) {
+      const anyOverlayPause = mainMenuOpen || garageOpen || mpModalOpen;
+      if (!anyOverlayPause) {
         physics.update(dt, input);
       }
 
+      const curCar = CARS_CATALOG[currentCarIdx];
+      mpManager.update(dt, physics, curCar, carPaintMap[curCar.id] || "");
+
       updateCarTransformAndCamera(dt);
 
-      const curCar = CARS_CATALOG[currentCarIdx];
       vfx.update(
         dt,
         physics,
         activeCarWrapper,
         curCar,
         carsMeta[curCar.id]?.wheels,
-        !mainMenuOpen && !garageOpen && input.handbrake
+        !anyOverlayPause && input.handbrake
       );
       sound.update(
         physics,
-        mainMenuOpen || garageOpen ? 0 : input.up ? 1 : 0,
-        !mainMenuOpen && input.handbrake ? 1 : 0
+        anyOverlayPause ? 0 : input.up ? 1 : 0,
+        !anyOverlayPause && input.handbrake ? 1 : 0
       );
       updateHUD(dt);
 
       minimapTick++;
       if (minimapTick % 2 === 0) drawMinimap();
+      if (minimapTick % 12 === 0 && mpLeaderboardEl && !mpHudCard.classList.contains("hidden")) {
+        const rows = mpManager.getLeaderboard(physics).slice(0, 6);
+        mpLeaderboardEl.innerHTML = rows
+          .map(
+            (r, idx) =>
+              `<div class="mp-lb-row ${r.isMe ? "me" : ""}">
+                <span>#${idx + 1} ${r.drifting ? "🔥 " : ""}${r.name}</span>
+                <strong>${r.score.toLocaleString("tr-TR")}</strong>
+              </div>`
+          )
+          .join("");
+      }
 
       renderer.render(scene, camera);
     }
