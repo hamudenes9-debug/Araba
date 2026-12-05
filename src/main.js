@@ -989,16 +989,32 @@ function drawMinimap() {
 
 // --- Controls (PC Keyboard + Mobile Multi-Touch & Slide Steering) ---
 function setupControls() {
-  // Highlight recommended card based on device pointer capability
+  // Önerilen platform + ARABA OYNA butonunun hangi modda başlatacağı
+  const playModeHint = document.getElementById("play-mode-hint");
   const isTouchDevice = window.matchMedia?.("(pointer: coarse)")?.matches;
-  if (isTouchDevice) {
-    btnChooseMobile.classList.add("recommended");
-  } else {
-    btnChoosePc.classList.add("recommended");
+  applyPlatformMode(isTouchDevice ? "mobile" : "pc");
+  btnChoosePc.classList.toggle("recommended", !isTouchDevice);
+  btnChooseMobile.classList.toggle("recommended", !!isTouchDevice);
+  if (playModeHint) {
+    playModeHint.textContent = isTouchDevice
+      ? "MOBİL modda başlar · dokunmatik pedallar"
+      : "PC modda başlar · WASD ile yanla";
   }
 
-  btnChoosePc.addEventListener("click", () => startGameWithMode("pc"));
-  btnChooseMobile.addEventListener("click", () => startGameWithMode("mobile"));
+  btnChoosePc.addEventListener("click", () => {
+    applyPlatformMode("pc");
+    btnChoosePc.classList.add("recommended");
+    btnChooseMobile.classList.remove("recommended");
+    if (playModeHint) playModeHint.textContent = "PC modda başlar · WASD ile yanla";
+    startGameWithMode("pc");
+  });
+  btnChooseMobile.addEventListener("click", () => {
+    applyPlatformMode("mobile");
+    btnChooseMobile.classList.add("recommended");
+    btnChoosePc.classList.remove("recommended");
+    if (playModeHint) playModeHint.textContent = "MOBİL modda başlar · dokunmatik pedallar";
+    startGameWithMode("mobile");
+  });
 
   btnMenuCycleCar.addEventListener("click", () => {
     sound.init();

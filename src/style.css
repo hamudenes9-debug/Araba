@@ -1673,3 +1673,17 @@ body.mode-mobile #hud-bottom-right {
   letter-spacing: 0.04em;
   text-align: center;
 }
+
+/* --- Ana menü büyük aksiyon butonları: sağ ok işareti --- */
+.mbb-go {
+  margin-left: auto;
+  font-size: 18px;
+  font-weight: 900;
+  opacity: 0.72;
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+.menu-big-btn:hover .mbb-go {
+  transform: translateX(4px);
+  opacity: 1;
+}
