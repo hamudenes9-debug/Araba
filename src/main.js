@@ -154,6 +154,14 @@ const mpHudCard = document.getElementById("mp-hud-card");
 const mpHudRoom = document.getElementById("mp-hud-room");
 const btnCopyRoom = document.getElementById("btn-copy-room");
 const mpLeaderboardEl = document.getElementById("mp-leaderboard");
+const mpRoomCodeEl = document.getElementById("mp-room-code");
+const mpRoomRoleEl = document.getElementById("mp-room-role");
+const mpHintEl = document.getElementById("mp-hint");
+const btnMpRetry = document.getElementById("btn-mp-retry");
+const btnMpSelfTest = document.getElementById("btn-mp-self-test");
+const btnCopyCodeMain = document.getElementById("btn-copy-code-main");
+const btnShareLink = document.getElementById("btn-share-link");
+const mpDiagEl = document.getElementById("mp-diag");
 
 // --- Three.js Scene & Renderer ---
 // WebGL kurulamazsa script'in en başında çöküp yükleme ekranını sonsuza kadar
@@ -404,8 +412,34 @@ function closeMpModal() {
   mpModal.classList.add("hidden");
 }
 
+/**
+ * Multiplayer durum çizimi.
+ * ODA KODU her zaman gösterilir (kurulum sürerken bile) ve tek tıkla kopyalanır;
+ * "yerel mod" ile "gerçek online" ayrımı renk + etiketle netleştirilir.
+ */
 function handleMpStatusUpdate(info) {
-  if (mpModalStatus) mpModalStatus.textContent = info.statusText;
+  if (mpModalStatus) {
+    mpModalStatus.textContent = info.statusText;
+    mpModalStatus.classList.toggle("local", info.phase === "local");
+    mpModalStatus.classList.toggle("live", info.phase === "hosting" || info.phase === "joined");
+    mpModalStatus.classList.toggle("err", info.phase === "failed");
+  }
+
+  if (mpRoomCodeEl) {
+    mpRoomCodeEl.textContent = info.roomCode || "—";
+  }
+  if (mpRoomRoleEl) {
+    const role = info.isHost ? "SEN HOST'SUN" : info.roomCode ? "MİSAFİR" : "ROL SEÇİLMEDİ";
+    const relay = info.relayOnline ? "🌍 ONLINE" : info.roomCode ? "📴 YEREL" : "";
+    mpRoomRoleEl.textContent = [role, relay].filter(Boolean).join(" • ");
+  }
+  if (mpHintEl) {
+    mpHintEl.textContent = info.hint || "";
+  }
+  if (btnMpRetry) {
+    const show = Boolean(info.roomCode) && (info.phase === "local" || info.phase === "failed");
+    btnMpRetry.classList.toggle("hidden", !show);
+  }
   const activeAny = info.connected || info.botsEnabled || info.playerCount > 1;
   btnOpenMp?.classList.toggle("online", activeAny);
   if (mpPillLabel) {
@@ -427,6 +461,65 @@ function handleMpStatusUpdate(info) {
   if (btnCopyRoom) {
     btnCopyRoom.style.display = info.roomCode ? "inline-block" : "none";
   }
+}
+
+/**
+ * Bağlantı testi: "oda neden bulunamıyor?" sorusunu kullanıcıya ölçümle yanıtlar.
+ * WebRTC desteği, sinyal sunucusuna erişim, ICE/TURN listesi ve HTTPS durumunu
+ * tek tek dener. Hiçbir şeyi kalıcı değiştirmez.
+ */
+async function runMpSelfTest() {
+  if (!mpDiagEl) return;
+  mpDiagEl.classList.remove("hidden");
+  mpDiagEl.textContent = "Test ediliyor...";
+  const lines = [];
+  const mark = (ok, text) => lines.push(`${ok ? '<span class="ok">✅</span>' : '<span class="bad">❌</span>'} ${text}`);
+  const warn = (text) => lines.push(`<span class="ok">⚠️</span> ${text}`);
+
+  // 1) Güvenli bağlam (WebRTC için şart)
+  const secure = window.isSecureContext || location.protocol === "https:" || location.hostname === "localhost";
+  mark(secure, secure ? "Güvenli bağlam (HTTPS/file) — WebRTC kullanılabilir" : "HTTPS yok — tarayıcı WebRTC'yi engeller (dosyayı https üzerinden aç)");
+
+  // 2) WebRTC API
+  const rtc = typeof window.RTCPeerConnection === "function";
+  mark(rtc, rtc ? "WebRTC (RTCPeerConnection) destekleniyor" : "WebRTC desteklenmiyor — bu tarayıcıda online oda çalışmaz");
+
+  // 3) ICE / TURN yapılandırması
+  const ice = mpManager?.iceServers?.iceServers || [];
+  const hasTurn = ice.some((s) => JSON.stringify(s.urls).includes("turn:"));
+  const hasStun = ice.some((s) => JSON.stringify(s.urls).includes("stun:"));
+  mark(hasStun, hasStun ? "STUN sunucuları yapılandırıldı" : "STUN yok");
+  mark(hasTurn, hasTurn ? "TURN rölesi yapılandırıldı (SIM/NAT arkası için kritik)" : "TURN yok — mobil/ev ağlarında bağlantı kurulamaz");
+
+  // 4) Sinyal sunucusuna erişim (PeerJS bulut)
+  let relayOk = false;
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 6000);
+    await fetch("https://0.peerjs.com/", { mode: "no-cors", signal: ctrl.signal, cache: "no-store" });
+    clearTimeout(t);
+    relayOk = true;
+  } catch (err) {
+    relayOk = false;
+  }
+  mark(relayOk, relayOk ? "Sinyal sunucusu (0.peerjs.com) erişilebilir" : "Sinyal sunucusuna ulaşılamadı — oda kodu paylaşılamaz (güvenlik duvarı/VPN?)");
+
+  // 5) Aktif oda durumu
+  const st = mpManager?.getStatus?.() || {};
+  mark(Boolean(st.phase === "hosting" || st.phase === "joined"), `Oda durumu: ${st.statusText || "kapalı"}`);
+  if (st.roomCode) lines.push(`<span class="ok">🔑</span> Oda kodu: <strong>${st.roomCode}</strong>`);
+
+  // 6) Aynı tarayıcıda sekmeler arası kanal
+  const bcOk = typeof BroadcastChannel !== "undefined";
+  mark(bcOk, bcOk ? "Sekmeler arası kanal (BroadcastChannel) hazır" : "BroadcastChannel yok — yerel sekme testi çalışmaz");
+
+  // 7) Botlar her zaman çalışır
+  lines.push('<span class="ok">🤖</span> AI tandem botları her durumda çalışır.');
+
+  const verdict = relayOk && rtc && secure && hasTurn
+    ? "SONUÇ: Online oda kullanılabilir. Kodu arkadaşına gönder."
+    : "SONUÇ: Online oda şu an sınırlı. Aynı ağdaysanız çalışabilir; değilseniz yerel mod/botlar devrede.";
+  mpDiagEl.innerHTML = `${lines.join("\n")}\n\n<strong>${verdict}</strong>`;
 }
 
 // --- Garage UI ---
@@ -895,12 +988,71 @@ function setupControls() {
     mpManager?.disconnect();
     mpManager?.setBotsEnabled(false);
   });
-  btnCopyRoom?.addEventListener("click", () => {
-    if (mpManager?.roomCode && navigator.clipboard) {
-      navigator.clipboard.writeText(mpManager.roomCode).catch(() => {});
-      showCallout(`ODA KODU KOPYALANDI: ${mpManager.roomCode}`, "#00e5ff");
+  const copyRoomCode = async () => {
+    const code = mpManager?.roomCode;
+    if (!code) {
+      showCallout("ÖNCE ODA KUR YA DA KODLA KATIL", "#fbbf24");
+      return;
+    }
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(code);
+        copied = true;
+      }
+    } catch {}
+    if (!copied) {
+      // Pano izni yoksa (bazı iframe/itch.io durumları) manuel kopyalama
+      const ta = document.createElement("textarea");
+      ta.value = code;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { copied = document.execCommand("copy"); } catch {}
+      document.body.removeChild(ta);
+    }
+    showCallout(
+      copied ? `📋 ODA KODU KOPYALANDI: ${code}` : `ODA KODU: ${code}`,
+      "#00e5ff"
+    );
+  };
+  btnCopyRoom?.addEventListener("click", copyRoomCode);
+  btnCopyCodeMain?.addEventListener("click", copyRoomCode);
+
+  btnShareLink?.addEventListener("click", async () => {
+    const code = mpManager?.roomCode;
+    if (!code) {
+      showCallout("ÖNCE ODA KUR — SONRA DAVET LİNKİ PAYLAŞ", "#fbbf24");
+      return;
+    }
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("room", code);
+      url.searchParams.delete("safe");
+      const link = url.toString();
+      if (navigator.share) {
+        await navigator.share({ title: "HOT DRİFT", text: `Oda kodum: ${code}`, url: link });
+        return;
+      }
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(link);
+        showCallout("🔗 DAVET LİNKİ KOPYALANDI", "#00e5ff");
+        return;
+      }
+      window.prompt("Davet linkini kopyala:", link);
+    } catch {
+      showCallout("LİNK PAYLAŞILAMADI — KODU KOPYALA", "#fbbf24");
     }
   });
+
+  btnMpRetry?.addEventListener("click", () => {
+    sound.init();
+    const ok = mpManager?.retry();
+    showCallout(ok ? "🔄 ODA TEKRAR DENENİYOR..." : "ÖNCE ODA KUR YA DA KODLA KATIL", "#fbbf24");
+  });
+
+  btnMpSelfTest?.addEventListener("click", () => runMpSelfTest());
 
   window.addEventListener("keydown", (ev) => {
     if (ev.target && (ev.target.tagName === "INPUT" || ev.target.tagName === "SELECT")) {
@@ -1420,6 +1572,14 @@ async function bootApplication({ safeMode = false } = {}) {
 
     startRenderLoop();
     preloadRemainingCarsSequentially();
+
+    // Davet bağlantısıyla geldiyse: kodu doldur, lobiyi aç, tek dokunuşla katıl
+    if (inviteRoomCode && mpRoomInput) {
+      mpRoomInput.value = inviteRoomCode;
+      openMpModal();
+      if (mpModalStatus) mpModalStatus.textContent = `Davet: ${inviteRoomCode} odasına katılmak için KATIL'a bas.`;
+      if (mpHintEl) mpHintEl.textContent = "Davet bağlantısıyla geldin. KATIL'a basarak odaya gir.";
+    }
   } catch (err) {
     console.error("HOT DRİFT init error:", err);
     // Son çare: oyunu sağlam modda yeniden başlat
@@ -1511,11 +1671,20 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) updateLoadingClock();
 });
 
-// Sağlam mod URL parametresi: ?safe=1
+// URL parametreleri: ?safe=1 (sağlam mod), ?room=KOD (davet bağlantısı)
 const bootUrl = new URL(window.location.href);
 if (bootUrl.searchParams.get("safe") === "1") {
   safeGraphicMode = true;
   loadState.safeMode = true;
 }
+/**
+ * Davet bağlantısı: oyun açılınca odaya otomatik katılmayı DENER.
+ * Sadece kod doldurulur, kullanıcı onaylar — böylece yanlış odaya zorla sokmaz.
+ */
+const inviteRoomCode = (bootUrl.searchParams.get("room") || "")
+  .trim()
+  .toUpperCase()
+  .replace(/[^A-Z0-9]/g, "")
+  .slice(0, 8);
 
 bootApplication({ safeMode: loadState.safeMode });

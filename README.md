@@ -69,6 +69,31 @@ yanlar, bırakınca kendini toparlar.
 
 ## 🌐 Multiplayer (itch.io uyumlu)
 
+### Oda kodu: nasıl çalışır, neden bazen "bulunamadı" der?
+
+Oda kodu **oyunu kurduğun anda** ekranda görünür (`ODA KODUN` paneli) ve tek
+tıkla kopyalanır / davet linki olarak paylaşılır. "Oda bulunamadı" mesajı
+genellikle şu üç sebepten biridir — arayüzdeki **🔍 BAĞLANTI TESTİ** butonu
+hangisi olduğunu ölçüp söyler:
+
+| Belirti | Sebep | Çözüm |
+| --- | --- | --- |
+| "Sinyal sunucusuna ulaşılamadı" | `0.peerjs.com` engelli/yavaş (okul/iş ağı, VPN, bazı operatörler) | "⟳ TEKRAR DENE"; olmazsa aynı ağda deneyin |
+| "Oda bulunamadı: KOD" | Kod yanlış **veya** oda sahibi oyunu kapatmış/sekme arka planda | Kodu tekrar kontrol et, sahibi oyunu açık tutsun |
+| "27 saniye sonra bağlanılamadı" | Ağ SIM/NAT arkasında ve TURN rölesi engelli | Farklı ağ (mobil hotspot) deneyin |
+
+**TURN rölesi kritik:** İki oyuncu da mobil/ev ağındaysa (SIM arkası), STUN
+tek başına yetmez. Kod artık PeerJS'in varsayılan TURN sunucularını **silmez**,
+aksine korur ve üzerine ek STUN ekler. (Eski sürümde `config` vermek varsayılan
+TURN listesini eziyordu → "oda hep bulunamıyor" hatasının baş sorumlusu.)
+
+**Yerel mod dürüsttür:** Sinyal sunucusu erişilemezse oda yine kurulur (aynı
+tarayıcıdaki sekmeler + AI tandem botları çalışır) ama arayüz bunu
+`📴 YEREL` olarak işaretler — "bağlandı" yalanı söylenmez.
+
+**Davet linki:** `HOT_DRIFT.html?room=KOD` biçimindeki bağlantı, oyunu açan
+kişide kodu otomatik doldurur (itch.io dahil her yerde çalışır).
+
 Üç katman birlikte çalışır:
 
 1. **WebRTC P2P (PeerJS, oda kodu)** — Gerçek online oda. Sunucu gerekmez;
@@ -143,6 +168,8 @@ tarafından otomatik doğrulanır.
 
 ## 📦 Sürüm geçmişi
 
+- **v1.4.0** — "Oda hep bulunamıyor" düzeltildi: TURN rölesi korunuyor,
+  oda kodu anında görünür, bağlantı testi + tekrar dene, davet linki.
 - **v1.3.0** — Yükleme ekranı takılması düzeltildi, 47.7 MB → 12.8 MB,
   dayanıklı yükleyici, sağlam mod, yedek modeller, otomatik testler.
 - **v1.2.0** — 10 araç, Multiplayer (PeerJS + botlar), Tokyo Drift araçları.

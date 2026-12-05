@@ -304,10 +304,33 @@
           <button id="btn-close-mp" class="drive-cta-btn" type="button">PİSTE DÖN ↵</button>
         </div>
 
+        <!-- ODA KODU: her zaman görünür, tek tıkla kopyalanır -->
+        <div id="mp-room-panel" class="mp-room-panel">
+          <div class="mp-room-code-block">
+            <span class="mp-room-label">ODA KODUN</span>
+            <strong id="mp-room-code">—</strong>
+            <small id="mp-room-role">Oda kur veya kodla katıl</small>
+          </div>
+          <div class="mp-share-buttons">
+            <button id="btn-copy-code-main" class="mp-btn mp-btn-cyan mp-copy-btn" type="button">
+              📋 KODU KOPYALA
+            </button>
+            <button id="btn-share-link" class="mp-btn mp-btn-ghost mp-copy-btn" type="button">
+              🔗 DAVET LİNKİ
+            </button>
+          </div>
+        </div>
+
         <div class="mp-status-banner">
           <span>DURUM:</span>
           <strong id="mp-modal-status">Çevrimdışı (Tek Oyunculu)</strong>
         </div>
+        <p id="mp-hint" class="mp-hint"></p>
+        <div class="mp-retry-row">
+          <button id="btn-mp-retry" class="mp-btn mp-btn-orange hidden" type="button">⟳ TEKRAR DENE</button>
+          <button id="btn-mp-self-test" class="mp-btn mp-btn-ghost" type="button">🔍 BAĞLANTI TESTİ</button>
+        </div>
+        <div id="mp-diag" class="mp-diag hidden"></div>
 
         <div class="mp-form-row">
           <label for="mp-player-name">SÜRÜCÜ ADIN:</label>

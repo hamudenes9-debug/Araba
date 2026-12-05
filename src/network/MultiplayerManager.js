@@ -2,10 +2,74 @@ import * as THREE from "three";
 import { Peer } from "peerjs";
 import { CARS_CATALOG } from "../data/carsCatalog.js";
 
-const ICE_SERVERS = [
+/** PeerJS sınıfı (aynı zamanda varsayılan ICE listesini okumak için kullanılır). */
+const PeerClassImpl = Peer;
+
+/**
+ * ICE yapılandırması.
+ *
+ * DİKKAT: PeerJS'e `config` vermek, onun varsayılan STUN+TURN listesini
+ * TAMAMEN ezer. Varsayılan listedeki TURN rölesi kaldırıldığında SIM arkasındaki
+ * mobil/ev ağları birbirine hiç bağlanamıyor ve semptom "oda hep bulunamadı"
+ * oluyor. Bu yüzden PeerJS varsayılanları korunuyor; burada sadece EK STUN
+ * sunucuları tanımlanıp varsayılanlarla birleştiriliyor (bkz. _makePeer).
+ */
+const EXTRA_STUN = [
   { urls: "stun:stun.l.google.com:19302" },
   { urls: "stun:stun1.l.google.com:19302" },
+  { urls: "stun:stun.cloudflare.com:3478" },
 ];
+
+/**
+ * PeerJS'in varsayılan ICE listesi (paket sürümünden okunamazsa kullanılır).
+ * TURN rölesi olmadan SIM arkasındaki mobil/ev ağları eşleşemez →
+ * semptom: "oda hep bulunamadı". Bu yüzden TURN her koşulda korunur.
+ */
+const PEERJS_DEFAULT_ICE = [
+  { urls: "stun:stun.l.google.com:19302" },
+  {
+    urls: ["turn:eu-0.turn.peerjs.com:3478", "turn:us-0.turn.peerjs.com:3478"],
+    username: "peerjs",
+    credential: "peerjsp",
+  },
+];
+
+/**
+ * PeerJS sınıfından varsayılan ICE listesini okur.
+ * DİKKAT: PeerJS 1.5.x'te `defaultConfig` STATİK DEĞİL, örnek özelliğidir
+ * (`this.defaultConfig = DEFAULT_CONFIG`) ve `Peer.defaultConfig` undefined'dır.
+ * Bu yüzden hem statik hem prototip hem de bilinen sabit liste denenir.
+ */
+function readPeerJsDefaultIce(PeerClass) {
+  const candidates = [
+    PeerClass?.defaultConfig?.iceServers,
+    PeerClass?.prototype?.defaultConfig?.iceServers,
+    PeerClass?.DEFAULT_CONFIG?.iceServers,
+  ];
+  for (const list of candidates) {
+    if (Array.isArray(list) && list.length) return list;
+  }
+  return PEERJS_DEFAULT_ICE;
+}
+
+/** PeerJS varsayılan ICE listesi (STUN + TURN) + eklerimiz. */
+export function mergeIceServers(PeerClass) {
+  const base = readPeerJsDefaultIce(PeerClass);
+  const seen = new Set();
+  const all = [];
+  for (const srv of [...base, ...EXTRA_STUN, ...PEERJS_DEFAULT_ICE]) {
+    const key = JSON.stringify(srv.urls);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    all.push(srv);
+  }
+  return { iceServers: all, sdpSemantics: "unified-plan" };
+}
+
+// Oda kimliği / zaman aşımları
+const PEER_PREFIX = "hotdrift-v3-"; // sürüm değişince eski (hatalı) kimliklerle çakışmaz
+const SIGNAL_TIMEOUT_MS = 15000; // sinyal sunucusuna bağlanma
+const CONNECT_TIMEOUT_MS = 20000; // oda sahibine ulaşma (DTLS/ICE dahil)
 
 function lerpAngle(a, b, t) {
   let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
@@ -66,6 +130,13 @@ export class MultiplayerManager {
     this.isHost = false;
     this.connected = false;
     this.statusText = "Çevrimdışı (Tek Oyunculu)";
+    this.phase = "idle"; // idle | signaling | hosting | connecting | joined | local | failed
+    this.relayOnline = false; // sinyal sunucusuna ulaşılabildi mi?
+    this.hint = ""; // kullanıcıya gösterilecek açıklama
+    this.errorCode = "";
+    this.hostRoomRetries = 0;
+    this._joinDeadline = null;
+    this.iceServers = mergeIceServers(null);
 
     this.peer = null;
     this.hostConn = null;
@@ -80,20 +151,11 @@ export class MultiplayerManager {
     this.tandemCooldown = 0;
   }
 
-  _setStatus(text, connected = this.connected) {
-    this.statusText = text;
-    this.connected = connected;
-    this.onStatusChange({
-      connected: this.connected,
-      isHost: this.isHost,
-      roomCode: this.roomCode,
-      statusText: this.statusText,
-      playerCount: 1 + this.remotes.size,
-      botsEnabled: this.botsEnabled,
-    });
-  }
-
   disconnect() {
+    clearTimeout(this._joinDeadline);
+    this.phase = "idle";
+    this.relayOnline = false;
+    this.errorCode = "";
     if (this.hostConn) {
       try { this.hostConn.close(); } catch {}
       this.hostConn = null;
@@ -140,31 +202,191 @@ export class MultiplayerManager {
     return s;
   }
 
+  // --- Durum & tanılama -----------------------------------------------------
+
+  /** UI'ın çizmesi için tek kaynak: faz, kod, oyuncu sayısı, ipucu. */
+  _pushStatus() {
+    this.onStatusChange({
+      connected: this.connected,
+      isHost: this.isHost,
+      roomCode: this.roomCode,
+      statusText: this.statusText,
+      playerCount: 1 + this.remotes.size,
+      botsEnabled: this.botsEnabled,
+      phase: this.phase,
+      relayOnline: this.relayOnline,
+      hint: this.hint,
+      errorCode: this.errorCode,
+      canRetry: this.phase === "failed" || this.phase === "local",
+    });
+  }
+
+  getStatus() {
+    return {
+      connected: this.connected,
+      isHost: this.isHost,
+      roomCode: this.roomCode,
+      statusText: this.statusText,
+      playerCount: 1 + this.remotes.size,
+      botsEnabled: this.botsEnabled,
+      phase: this.phase,
+      relayOnline: this.relayOnline,
+      hint: this.hint,
+      errorCode: this.errorCode,
+    };
+  }
+
+  _setStatus(text, connected = this.connected, { phase, hint, errorCode } = {}) {
+    this.statusText = text;
+    this.connected = connected;
+    if (phase) this.phase = phase;
+    if (hint !== undefined) this.hint = hint;
+    if (errorCode !== undefined) this.errorCode = errorCode;
+    this._pushStatus();
+  }
+
+  _watchPeerSignals(peer) {
+    peer.on("disconnected", () => {
+      if (this.peer !== peer) return;
+      this.relayOnline = false;
+      // Sinyal koptu: mevcut P2P bağlantıları yaşamaya devam eder, yenileri için tekrar bağlan
+      if (this.roomCode) {
+        this._setStatus(
+          `Sinyal koptu — oda ${this.roomCode}. Yeniden bağlanılıyor...`,
+          this.connected,
+          {
+            hint: "Tekrar deneniyor. Sorun sürerse kodu tekrar paylaş.",
+            errorCode: "signal_lost",
+          }
+        );
+        try { peer.reconnect(); } catch {}
+      }
+    });
+  }
+
+  /**
+   * Sinyal (broker) erişilemezse odanın yine de kullanılabilir olmasını sağlar.
+   * Yerel Sekme Modu: aynı tarayıcıdaki sekmeler + AI tandem botları çalışır,
+   * ama İNTERNETTEN oyuncu katılamaz — bunu dürüstçe söyleriz.
+   */
+  _enterLocalMode(reason, errorCode) {
+    this.relayOnline = false;
+    const code = this.roomCode || "(yok)";
+    const text =
+      reason === "signaling"
+        ? `Oda ${code} — yerel mod (sinyal sunucusuna ulaşılamıyor)`
+        : reason === "no_room"
+        ? `Oda bulunamadı: ${code}`
+        : `Oda ${code} — sınırlı bağlantı`;
+    const hint =
+      reason === "signaling"
+        ? "Sinyal sunucusu (0.peerjs.com) şu an yavaş/erişilemez. Aynı cihazda sekmelerle ve botlarla oynayabilirsin; internetteki arkadaşınla oynamak için tekrar dene."
+        : reason === "no_room"
+        ? "Bu kodla açık bir oda yok. Oda sahibi oyunu açık tutmalı ve kodu doğru paylaşmalı. Ya da aynı kodu HOST olarak sen kur."
+        : "Bağlantı kurulamadı. Tekrar dene veya aynı kodu HOST olarak kur.";
+    this._setStatus(text, true, {
+      phase: "local",
+      hint,
+      errorCode,
+    });
+    this.onCallout(`🌐 ${code} • YEREL MOD`, "#fbbf24");
+  }
+
+  /** Tekrar dene: kodu hatırlayarak host/join işlemini yeniden başlatır. */
+  retry() {
+    const code = this.roomCode;
+    const wasHost = this.isHost;
+    if (!code) return false;
+    if (wasHost) this.hostRoom(this.playerName, code);
+    else this.joinRoom(code, this.playerName);
+    return true;
+  }
+
+  _makePeer(idOrOptions, options) {
+    // ÖNEMLİ: `config` vermek PeerJS'in varsayılan STUN+TURN listesini TAMAMEN
+    // ezer. TURN olmadan SIM arkasındaki mobil/ev ağları birbirine bağlanamaz
+    // (semptom: "oda hep bulunamadı"). Bu yüzden PeerJS varsayılanları korunur
+    // ve üzerine yalnızca ek STUN sunucuları eklenir.
+    const peer = new PeerClassImpl(idOrOptions, {
+      ...options,
+      config: mergeIceServers(PeerClassImpl),
+      debug: 0,
+    });
+    const handshakeTimer = setTimeout(() => {
+      if (this.peer === peer && !this.relayOnline && !peer.open) {
+        this._setStatus(
+          `Oda ${this.roomCode} — yerel mod (sinyal yanıt vermiyor)`,
+          true,
+          {
+            phase: "local",
+            hint:
+              "Sinyal sunucusu yanıt vermedi. Yerel sekmeler ve botlar çalışır. İnternette oynamak için TEKRAR DENE'ye bas.",
+            errorCode: "signal_timeout",
+          }
+        );
+      }
+    }, SIGNAL_TIMEOUT_MS);
+
+    peer.on("open", () => {
+      clearTimeout(handshakeTimer);
+      if (this.peer !== peer) return;
+      this.relayOnline = true;
+    });
+    this._watchPeerSignals(peer);
+    return { peer, handshakeTimer };
+  }
+
   hostRoom(playerName, customCode = "") {
     this.disconnect();
     if (playerName?.trim()) this.playerName = playerName.trim().slice(0, 16);
-    const code = (customCode.trim() || this.generateRoomCode()).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+    const code = (customCode.trim() || this.generateRoomCode())
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 8);
     this.roomCode = code;
     this.isHost = true;
+    this.phase = "signaling";
+    this.relayOnline = false;
     this._setupBroadcastChannel(code);
-    this._setStatus(`Oda kuruluyor (${code})...`, false);
+    this._setStatus(
+      `Oda kuruluyor: ${code} — sinyal sunucusuna bağlanılıyor...`,
+      false,
+      { phase: "signaling", hint: "Bu birkaç saniye sürebilir. Kod hemen aşağıda görünür." }
+    );
 
-    const peerId = `hotdrift-v2-${code.toLowerCase()}`;
+    const peerId = `${PEER_PREFIX}${code.toLowerCase()}`;
+    let created;
     try {
-      const peer = new Peer(peerId, { config: { iceServers: ICE_SERVERS } });
-      this.peer = peer;
+      created = this._makePeer(peerId);
+      this.peer = created.peer;
 
-      peer.on("open", () => {
-        this._setStatus(`Oda Aktif: ${code} (Host)`, true);
+      created.peer.on("open", () => {
+        this.relayOnline = true;
+        this._setStatus(`Oda Aktif: ${code} (Host)`, true, {
+          phase: "hosting",
+          hint: "Bu kodu arkadaşına gönder. O da 'Kod ile Katıl' kısmına yazsın.",
+        });
         this.onCallout(`🌐 ODA KURULDU: ${code}`, "#22c55e");
       });
 
-      peer.on("connection", (conn) => {
+      created.peer.on("connection", (conn) => {
+        try { conn.serialization = "json"; } catch {}
         this.clientConns.set(conn.peer, conn);
+        conn.on("open", () => {
+          this._setStatus(`Oda Aktif: ${code} (${1 + this.clientConns.size} Oyuncu)`, true, {
+            phase: "hosting",
+          });
+          this.onCallout("🌐 BİR OYUNCU KATILDI!", "#22c55e");
+          // Yeni gelene mevcut oyuncuların son durumunu gönder
+          const snapshot = [];
+          for (const r of this.remotes.values()) if (!r.isBot && r.target) snapshot.push(r.target);
+          if (snapshot.length) {
+            try { conn.send({ type: "snapshot", states: snapshot }); } catch {}
+          }
+        });
         conn.on("data", (msg) => {
           if (msg && msg.type === "state" && msg.state) {
             this._ingestRemoteState(msg.state);
-            // Relay to all other WebRTC clients in room
             for (const [otherPeer, otherConn] of this.clientConns.entries()) {
               if (otherPeer !== conn.peer && otherConn.open) {
                 try { otherConn.send(msg); } catch {}
@@ -174,44 +396,96 @@ export class MultiplayerManager {
         });
         conn.on("close", () => {
           this.clientConns.delete(conn.peer);
-          this._setStatus(`Oda Aktif: ${code} (${1 + this.remotes.size} Oyuncu)`, true);
+          this._setStatus(`Oda Aktif: ${code} (${1 + this.clientConns.size} Oyuncu)`, true, {
+            phase: "hosting",
+          });
         });
+        conn.on("error", () => {});
       });
 
-      peer.on("error", (err) => {
-        if (err.type === "unavailable-id") {
-          // Room already hosted! Seamlessly join it as client instead!
-          this.joinRoom(code, this.playerName);
+      created.peer.on("error", (err) => {
+        const type = err?.type || "unknown";
+        if (type === "unavailable-id") {
+          // Kod gerçekten kullanımda → aynı odaya misafir olarak katıl
+          this.hostRoomRetries = (this.hostRoomRetries || 0) + 1;
+          if (this.hostRoomRetries <= 1) {
+            this.joinRoom(code, this.playerName);
+          } else {
+            this.hostRoomRetries = 0;
+            this._enterLocalMode("no_room", "unavailable-id");
+          }
           return;
         }
-        // Keep local BroadcastChannel active even if signaling blocked
-        this._setStatus(`Yerel Oda Aktif: ${code} (Sekme Senkronu)`, true);
+        if (type === "network" || type === "server-error" || type === "socket-error" || type === "ssl-unavailable") {
+          this._enterLocalMode("signaling", type);
+          return;
+        }
+        this._enterLocalMode("generic", type);
       });
-    } catch {
-      this._setStatus(`Yerel Oda Aktif: ${code}`, true);
+    } catch (err) {
+      this._enterLocalMode("signaling", "constructor");
     }
   }
 
   joinRoom(roomCode, playerName) {
-    const cleanCode = (roomCode || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
-    if (!cleanCode) return;
+    const cleanCode = (roomCode || "")
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 8);
+    if (!cleanCode) {
+      this._setStatus("Oda kodu boş — 5 haneli bir kod gir.", false, {
+        phase: "failed",
+        errorCode: "empty_code",
+        hint: "Örn: DRF42",
+      });
+      return;
+    }
     this.disconnect();
     if (playerName?.trim()) this.playerName = playerName.trim().slice(0, 16);
     this.roomCode = cleanCode;
     this.isHost = false;
+    this.phase = "signaling";
+    this.relayOnline = false;
     this._setupBroadcastChannel(cleanCode);
-    this._setStatus(`Odaya bağlanılıyor (${cleanCode})...`, false);
+    this._setStatus(`Odaya bağlanılıyor: ${cleanCode}...`, false, {
+      phase: "signaling",
+      hint: "Oda sahibinin oyunu açık olmalı.",
+    });
 
-    const hostPeerId = `hotdrift-v2-${cleanCode.toLowerCase()}`;
+    const hostPeerId = `${PEER_PREFIX}${cleanCode.toLowerCase()}`;
     try {
-      const peer = new Peer({ config: { iceServers: ICE_SERVERS } });
-      this.peer = peer;
+      const created = this._makePeer();
+      this.peer = created.peer;
 
-      peer.on("open", () => {
-        const conn = peer.connect(hostPeerId, { reliable: false, serialization: "json" });
+      // Sinyal 20 sn içinde açılmazsa kullanıcıyı bekletmeyelim
+      this._joinDeadline = setTimeout(() => {
+        if (this.phase === "signaling") this._enterLocalMode("signaling", "signal_timeout");
+      }, SIGNAL_TIMEOUT_MS + 5000);
+
+      created.peer.on("open", () => {
+        this.relayOnline = true;
+        if (this.phase !== "signaling") return;
+        this._setStatus(`Odaya bağlanılıyor: ${cleanCode} (host aranıyor)...`, false, {
+          phase: "connecting",
+        });
+        const conn = created.peer.connect(hostPeerId, { reliable: true, serialization: "json" });
         this.hostConn = conn;
+
+        // Bağlantı 18 sn içinde açılmazsa zaman aşımı
+        const connTimer = setTimeout(() => {
+          if (!conn.open) {
+            this._enterLocalMode("timeout", "connect_timeout");
+          }
+        }, CONNECT_TIMEOUT_MS);
+
         conn.on("open", () => {
-          this._setStatus(`Bağlandı: Oda ${cleanCode}`, true);
+          clearTimeout(connTimer);
+          clearTimeout(this._joinDeadline);
+          this._setStatus(`Bağlandı: Oda ${cleanCode}`, true, {
+            phase: "joined",
+            hint: "Artık aynı pisttesiniz. Tandem drift için yakınlaş!",
+          });
           this.onCallout(`🌐 ODAYA KATILDIN: ${cleanCode}`, "#00e5ff");
         });
         conn.on("data", (msg) => {
@@ -224,20 +498,38 @@ export class MultiplayerManager {
           }
         });
         conn.on("close", () => {
-          this._setStatus(`Bağlantı kesildi (${cleanCode})`, false);
+          clearTimeout(connTimer);
+          this._enterLocalMode("timeout", "connection_closed");
+        });
+        conn.on("error", () => {
+          clearTimeout(connTimer);
+          this._enterLocalMode("timeout", "connection_error");
         });
       });
 
-      peer.on("error", (err) => {
-        if (err.type === "peer-unavailable" && cleanCode.startsWith("GLOBAL")) {
-          // Nobody hosting public lobby yet -> become Host of GLOBAL1 automatically!
-          this.hostRoom(this.playerName, cleanCode);
+      created.peer.on("error", (err) => {
+        const type = err?.type || "unknown";
+        clearTimeout(this._joinDeadline);
+        if (type === "peer-unavailable") {
+          // GLOBAL1 herkese açık lobi: kimse yoksa host ol
+          if (cleanCode.startsWith("GLOBAL")) {
+            this._setStatus("Açık lobi boş — oda senin adına kuruluyor...", false, {
+              phase: "signaling",
+            });
+            this.hostRoom(this.playerName, cleanCode);
+            return;
+          }
+          this._enterLocalMode("no_room", "peer-unavailable");
           return;
         }
-        this._setStatus(`Oda bulunamadı / Yerel Sekme Modu (${cleanCode})`, true);
+        if (type === "network" || type === "server-error" || type === "socket-error") {
+          this._enterLocalMode("signaling", type);
+          return;
+        }
+        this._enterLocalMode("generic", type);
       });
-    } catch {
-      this._setStatus(`Yerel Sekme Modu (${cleanCode})`, true);
+    } catch (err) {
+      this._enterLocalMode("signaling", "constructor");
     }
   }
 

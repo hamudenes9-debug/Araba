@@ -1449,3 +1449,123 @@ body.mode-mobile #hud-bottom-right {
     display: none;
   }
 }
+
+
+/* === MULTIPLAYER ODA PANELİ (oda kodu her zaman görünür) === */
+.mp-room-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(255, 122, 0, 0.16), rgba(0, 229, 255, 0.1));
+  border: 1px solid rgba(255, 122, 0, 0.4);
+}
+
+.mp-room-code-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 180px;
+}
+
+.mp-room-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #fed7aa;
+}
+
+#mp-room-code {
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  color: #fff;
+  text-shadow: 0 0 18px rgba(255, 160, 0, 0.75);
+  font-variant-numeric: tabular-nums;
+}
+
+#mp-room-role {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.mp-copy-btn {
+  min-width: 160px;
+  margin: 0;
+}
+
+.mp-hint {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(148, 163, 184, 0.12);
+  border-left: 3px solid #fbbf24;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #e2e8f0;
+}
+
+.mp-hint:empty {
+  display: none;
+}
+
+.mp-retry-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.mp-retry-row .mp-btn {
+  margin: 0;
+  flex: 1 1 180px;
+}
+
+.mp-btn-ghost {
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  color: #cbd5e1;
+}
+
+.mp-diag {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(2, 6, 23, 0.75);
+  border: 1px solid rgba(0, 229, 255, 0.28);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: #a5f3fc;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.mp-diag .ok { color: #4ade80; }
+.mp-diag .bad { color: #f87171; }
+
+#mp-modal-status.local { color: #fbbf24; }
+#mp-modal-status.live { color: #4ade80; }
+#mp-modal-status.err { color: #f87171; }
+
+/* Genel gizleme yardımcısı (butonlar için) */
+.mp-retry-row .hidden,
+.mp-btn.hidden {
+  display: none !important;
+}
+
+.mp-share-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mp-share-buttons .mp-btn {
+  margin: 0;
+}
