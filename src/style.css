@@ -266,102 +266,60 @@ kbd {
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
 }
 
-.platform-grid {
+/* --- Menü seçenek satırı: MOD çipleri + BÖLGE --- */
+.menu-option-row {
   width: 100%;
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 18px;
-}
-
-.platform-card {
-  position: relative;
-  padding: 24px 22px;
-  border-radius: 22px;
-  background: rgba(13, 19, 33, 0.86);
-  backdrop-filter: blur(14px);
-  border: 2px solid rgba(255, 255, 255, 0.14);
-  color: var(--text-main);
-  text-align: left;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
-  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
-}
-
-.platform-card:hover {
-  transform: translateY(-4px);
-}
-
-.pc-card:hover,
-.pc-card.recommended {
-  border-color: #ff5e00;
-  box-shadow: 0 22px 55px rgba(0, 0, 0, 0.65), 0 0 30px rgba(255, 94, 0, 0.28);
-}
-
-.mobile-card:hover,
-.mobile-card.recommended {
-  border-color: #00e5ff;
-  box-shadow: 0 22px 55px rgba(0, 0, 0, 0.65), 0 0 30px rgba(0, 229, 255, 0.28);
-}
-
-.platform-icon {
-  font-size: 36px;
-  line-height: 1;
-}
-
-.platform-badge {
-  display: inline-block;
-  align-self: flex-start;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0.1em;
-  background: rgba(255, 255, 255, 0.1);
-  color: #cbd5e1;
-}
-
-.platform-card h2 {
-  font-size: 26px;
-  font-weight: 900;
-  font-style: italic;
-}
-
-.platform-card p {
-  font-size: 13px;
-  line-height: 1.45;
-  color: #cbd5e1;
-  flex: 1;
-}
-
-.platform-keys {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #e2e8f0;
+  gap: 12px;
 }
 
-.platform-cta {
-  margin-top: 6px;
-  padding: 12px 16px;
-  border-radius: 12px;
+.menu-option-row .menu-car-preview-bar {
+  flex: 1;
+  min-width: 240px;
+}
+
+.mode-toggle {
+  display: inline-flex;
+  gap: 6px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(8, 12, 22, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.mode-chip {
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.mode-chip:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.mode-chip.recommended {
+  color: #04121f;
+}
+
+.pc-chip.recommended {
   background: linear-gradient(135deg, #ff2a54, #ff7a00);
   color: #fff;
-  font-size: 14px;
-  font-weight: 900;
-  text-align: center;
-  letter-spacing: 0.05em;
-  box-shadow: 0 8px 20px rgba(255, 69, 0, 0.4);
+  box-shadow: 0 6px 18px rgba(255, 90, 0, 0.4);
 }
 
-.platform-cta.mobile-cta {
+.mobile-chip.recommended {
   background: linear-gradient(135deg, #0284c7, #00e5ff);
-  color: #041322;
-  box-shadow: 0 8px 20px rgba(0, 229, 255, 0.35);
+  box-shadow: 0 6px 18px rgba(0, 229, 255, 0.35);
 }
 
 .menu-bottom-bar {
@@ -1201,9 +1159,6 @@ body.mode-mobile #hud-bottom-right {
 }
 
 @media (max-width: 860px) {
-  .platform-grid {
-    grid-template-columns: 1fr;
-  }
   .garage-grid {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -1227,9 +1182,10 @@ body.mode-mobile #hud-bottom-right {
    ANA MENÜ ANA BUTONLARI (ARABA OYNA · MAĞAZA)
    ============================================================ */
 .menu-main-actions {
+  width: 100%;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
   margin: 18px 0 14px;
 }
 
@@ -1264,6 +1220,12 @@ body.mode-mobile #hud-bottom-right {
 .shop-btn {
   background: linear-gradient(135deg, #0ea5e9, #2563eb 70%, #4f46e5);
   box-shadow: 0 12px 34px rgba(37, 99, 235, 0.42);
+  color: #fff;
+}
+
+.garage-btn {
+  background: linear-gradient(135deg, #7c3aed, #a855f7 55%, #ec4899);
+  box-shadow: 0 12px 34px rgba(168, 85, 247, 0.42);
   color: #fff;
 }
 
@@ -1630,10 +1592,16 @@ body.mode-mobile #hud-bottom-right {
   color: #4ade80;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 860px) {
   .menu-main-actions {
     grid-template-columns: 1fr;
   }
+  .menu-big-btn {
+    padding: 14px 16px;
+  }
+}
+
+@media (max-width: 720px) {
   .shop-modal-card {
     padding: 18px 14px 24px;
   }
@@ -1686,4 +1654,16 @@ body.mode-mobile #hud-bottom-right {
 .menu-big-btn:hover .mbb-go {
   transform: translateX(4px);
   opacity: 1;
+}
+
+/* --- Mağaza: model kaynağı etiketi (Sketchfab) --- */
+.shop-badge-source {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: rgba(14, 165, 233, 0.12);
+  border-radius: 999px;
+  padding: 2px 7px;
 }

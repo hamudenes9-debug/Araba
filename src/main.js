@@ -15,6 +15,7 @@ import { DriftPhysics } from "./physics/DriftPhysics.js";
 import { DriftVFX } from "./vfx/DriftVFX.js";
 import { SoundEngine } from "./audio/SoundEngine.js";
 import { Wallet, STARTER_CAR_ID } from "./game/Economy.js";
+import { buildFallbackCarModel, proceduralWheels } from "./game/ProceduralCar.js";
 
 // --- Dayanıklı Varlık Yükleyici (gömülü + ağ + zaman aşımı) ---
 // Gömülü base64 gzip varlıkları çözmek için fflate'in gunzipSync'ini enjekte et.
@@ -99,6 +100,7 @@ const btnChoosePc = document.getElementById("btn-choose-pc");
 const btnChooseMobile = document.getElementById("btn-choose-mobile");
 const menuCarNameEl = document.getElementById("menu-car-name");
 const btnMenuCycleCar = document.getElementById("btn-menu-cycle-car");
+const btnGarageMenu = document.getElementById("btn-garage-menu");
 const menuSpawnSelect = document.getElementById("menu-spawn-select");
 
 const btnOpenMenu = document.getElementById("btn-open-menu");
@@ -368,7 +370,9 @@ function startGameWithMode(mode) {
   applyPlatformMode(mode);
   mainMenuOpen = false;
   shopOpen = false;
+  garageOpen = false;
   shopModal?.classList.add("hidden");
+  garageModal.classList.add("hidden");
   mainMenuEl.classList.add("hidden");
   document.body.classList.remove("menu-open");
   clearInputs();
@@ -412,6 +416,11 @@ function openShop() {
 function closeShop() {
   shopOpen = false;
   shopModal.classList.add("hidden");
+  if (mainMenuOpen) {
+    mainMenuEl.classList.remove("hidden");
+    document.body.classList.add("menu-open");
+    updateMoneyUI();
+  }
 }
 
 /** Para göstergelerini tek yerden günceller. */
@@ -459,6 +468,10 @@ function renderShop() {
 
   for (const car of sorted) {
     const owned = wallet.owns(car.id);
+    // GLB'si henüz olmayan (Sketchfab) araçlar dürüstçe işaretlenir
+    const badge = car.sketchfab
+      ? '<span class="shop-badge-source">🎨 SKETCHFAB</span>'
+      : "";
     const active = wallet.activeCarId === car.id;
     const price = car.price ?? 0;
     const affordable = wallet.canAfford(price);
@@ -467,8 +480,9 @@ function renderShop() {
     card.className = `shop-car${owned ? " owned" : ""}${active ? " active" : ""}`;
     card.innerHTML = `
       <div class="shop-car-top">
-        <span class="shop-tier">${car.tier || "🏎️"}</span>
+        <span class="shop-tier">${car.tier || "🎨"}</span>
         ${owned ? '<span class="shop-badge-owned">✓ GARAJINDA</span>' : ""}
+        ${badge}
       </div>
       <h3>${car.name}</h3>
       <div class="shop-sub">${car.subtitle || ""}</div>
@@ -653,16 +667,24 @@ function applyPaintToModel(rootObj, matName, hexStr) {
 }
 
 function openGarage() {
-  if (mainMenuOpen) return;
+  // Ana menüden "ARABA" butonuyla da açılabilir; menü arkada bekler.
   garageOpen = true;
+  shopOpen = false;
+  shopModal?.classList.add("hidden");
   garageModal.classList.remove("hidden");
   clearInputs();
   updateGarageHighlight();
+  return;
 }
 
 function closeGarage() {
   garageOpen = false;
   garageModal.classList.add("hidden");
+  if (mainMenuOpen) {
+    mainMenuEl.classList.remove("hidden");
+    document.body.classList.add("menu-open");
+    updateMoneyUI();
+  }
 }
 
 // --- GLB Parsing from Memory (sağlam / robust) ---
@@ -713,52 +735,6 @@ function withGlbTimeout(promise, ms, label) {
 }
 
 /** Basit ama her zaman çalışan yedek araç gövdesi (texture/GLB sorunları için). */
-function buildFallbackCarModel(carItem) {
-  const group = new THREE.Group();
-  group.name = "FallbackCarRoot";
-  const bodyMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(carItem?.defaultPaint || "#e2e8f0"),
-    metalness: 0.45,
-    roughness: 0.38,
-  });
-  const glassMat = new THREE.MeshStandardMaterial({
-    color: 0x0b1220,
-    metalness: 0.6,
-    roughness: 0.2,
-  });
-  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 });
-
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.62, 4.35), bodyMat);
-  body.position.y = 0.62;
-  body.castShadow = body.receiveShadow = true;
-  group.add(body);
-
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.52, 2.1), glassMat);
-  cabin.position.set(0, 1.12, -0.15);
-  cabin.castShadow = true;
-  group.add(cabin);
-
-  const makeWheel = (name, x, z, isFront) => {
-    const steer = new THREE.Group();
-    steer.name = `Steer_${name}`;
-    steer.position.set(x, 0.33, z);
-    const spin = new THREE.Group();
-    spin.name = `Spin_${name}`;
-    const tyre = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.24, 18), wheelMat);
-    tyre.rotation.z = Math.PI / 2;
-    tyre.castShadow = true;
-    spin.add(tyre);
-    steer.add(spin);
-    group.add(steer);
-    return isFront;
-  };
-  makeWheel("FL", 0.86, 1.36, true);
-  makeWheel("FR", -0.86, 1.36, true);
-  makeWheel("RL", 0.86, -1.36, false);
-  makeWheel("RR", -0.86, -1.36, false);
-  return group;
-}
-
 /** Son çare: hiçbir şey yüklenemezse bile oyunu oynanabilir tut. */
 function buildFallbackTrackScene() {
   const group = new THREE.Group();
@@ -814,18 +790,33 @@ function prepareCarModel(model) {
  * Araç modelini yükler. Hiçbir koşulda fırlatmaz: GLB bozuksa / texture
  * çözülemezse düz renkli yedek gövde ile devam eder, oyun kilitlenmez.
  */
+/**
+ * cars_meta.json'dan tekerlek pivotlarını üretir. GLB'si olmayan (prosedürel
+ * gövdeyle çizilen) araçlarda duman/lastik izi doğru yerde çıksın diye.
+ */
+function wheelsMetaFor(carItem) {
+  const existing = carsMeta?.[carItem.id]?.wheels;
+  if (existing) return existing;
+  return proceduralWheels(carItem);
+}
+
 async function loadCarModel(carItem) {
   if (loadedCarCache.has(carItem.id)) {
     return loadedCarCache.get(carItem.id);
   }
   let model;
-  try {
-    const ab = await loadAsset(assetName(carItem.file));
-    const gltf = await parseGlbBuffer(ab, carItem.file);
-    model = prepareCarModel(gltf.scene);
-  } catch (err) {
-    console.error(`[HOT DRİFT] ${carItem.name} yüklenemedi, yedek gövde kullanılıyor.`, err);
+  if (carItem.procedural) {
+    // GLB'si olmayan araç: doğrudan prosedürel gövde (ağ isteği yok, anında hazır)
     model = prepareCarModel(buildFallbackCarModel(carItem));
+  } else {
+    try {
+      const ab = await loadAsset(assetName(carItem.file));
+      const gltf = await parseGlbBuffer(ab, carItem.file);
+      model = prepareCarModel(gltf.scene);
+    } catch (err) {
+      console.error(`[HOT DRİFT] ${carItem.name} yüklenemedi, yedek gövde kullanılıyor.`, err);
+      model = prepareCarModel(buildFallbackCarModel(carItem));
+    }
   }
   if (carItem.paintableMaterial && carPaintMap[carItem.id]) {
     applyPaintToModel(model, carItem.paintableMaterial, carPaintMap[carItem.id]);
@@ -904,7 +895,7 @@ function cycleOwnedCar(direction = 1) {
 async function preloadRemainingCarsSequentially() {
   if (loadState.backgroundLoaded) return;
   for (let i = 0; i < CARS_CATALOG.length; i++) {
-    if (loadedCarCache.has(CARS_CATALOG[i].id)) continue;
+    if (loadedCarCache.has(CARS_CATALOG[i].id) || CARS_CATALOG[i].procedural) continue;
     await yieldToPaint(60);
     try {
       await loadCarModel(CARS_CATALOG[i]);
@@ -993,27 +984,34 @@ function setupControls() {
   const playModeHint = document.getElementById("play-mode-hint");
   const isTouchDevice = window.matchMedia?.("(pointer: coarse)")?.matches;
   applyPlatformMode(isTouchDevice ? "mobile" : "pc");
-  btnChoosePc.classList.toggle("recommended", !isTouchDevice);
-  btnChooseMobile.classList.toggle("recommended", !!isTouchDevice);
-  if (playModeHint) {
-    playModeHint.textContent = isTouchDevice
-      ? "MOBİL modda başlar · dokunmatik pedallar"
-      : "PC modda başlar · WASD ile yanla";
-  }
+  const syncModeUI = () => {
+    btnChoosePc.classList.toggle("recommended", platformMode === "pc");
+    btnChooseMobile.classList.toggle("recommended", platformMode === "mobile");
+    if (playModeHint) {
+      playModeHint.textContent =
+        platformMode === "mobile"
+          ? "MOBİL modda başlar · dokunmatik pedallar"
+          : "PC modda başlar · WASD ile yanla";
+    }
+  };
+  syncModeUI();
 
+  // Mod çipleri yalnızca modu seçer; oyunu başlatmaz (OYUN butonu başlatır)
   btnChoosePc.addEventListener("click", () => {
+    sound.init();
     applyPlatformMode("pc");
-    btnChoosePc.classList.add("recommended");
-    btnChooseMobile.classList.remove("recommended");
-    if (playModeHint) playModeHint.textContent = "PC modda başlar · WASD ile yanla";
-    startGameWithMode("pc");
+    syncModeUI();
   });
   btnChooseMobile.addEventListener("click", () => {
+    sound.init();
     applyPlatformMode("mobile");
-    btnChooseMobile.classList.add("recommended");
-    btnChoosePc.classList.remove("recommended");
-    if (playModeHint) playModeHint.textContent = "MOBİL modda başlar · dokunmatik pedallar";
-    startGameWithMode("mobile");
+    syncModeUI();
+  });
+
+  // ARABA → garaj (menü açık kalır, kapatınca menüye döner)
+  btnGarageMenu?.addEventListener("click", () => {
+    sound.init();
+    openGarage();
   });
 
   btnMenuCycleCar.addEventListener("click", () => {
@@ -1070,15 +1068,26 @@ function setupControls() {
       return;
     }
 
-    // Ana menüde: E araç değiştirir, M mağaza, Enter PC modunda başlatır
+    if (garageOpen) {
+      if (code === "Escape" || code === "KeyE") closeGarage();
+      return;
+    }
+
+    // Ana menüde: E garaj, M mağaza, Enter seçili modda başlat
     if (mainMenuOpen) {
       if (code === "KeyE" && !ev.repeat) {
         ev.preventDefault();
-        cycleOwnedCar(1);
+        openGarage();
       } else if (code === "KeyM" && !ev.repeat) {
         openShop();
       } else if (code === "Enter" && !ev.repeat) {
-        startGameWithMode("pc");
+        startGameWithMode(platformMode);
+      } else if (code === "ArrowRight" || code === "KeyD") {
+        ev.preventDefault();
+        cycleOwnedCar(1);
+      } else if (code === "ArrowLeft" || code === "KeyA") {
+        ev.preventDefault();
+        cycleOwnedCar(-1);
       }
       return;
     }
@@ -1090,14 +1099,10 @@ function setupControls() {
       return;
     }
 
-    // [E] KEY: Open Car Selection Garage OR cycle cars while open!
+    // [E] TUŞU: Garajı aç / kapat
     if (code === "KeyE" && !ev.repeat) {
       ev.preventDefault();
-      if (!garageOpen) {
-        openGarage();
-      } else {
-        cycleOwnedCar(1);
-      }
+      openGarage();
       return;
     }
 
@@ -1111,18 +1116,6 @@ function setupControls() {
     if (code === "Digit8" && !ev.repeat) { selectCarByIndex(7); return; }
     if (code === "Digit9" && !ev.repeat) { selectCarByIndex(8); return; }
     if (code === "Digit0" && !ev.repeat) { selectCarByIndex(9); return; }
-
-    if (garageOpen) {
-      if (code === "ArrowRight" || code === "KeyD") { cycleOwnedCar(1); return; }
-      if (code === "ArrowLeft" || code === "KeyA") { cycleOwnedCar(-1); return; }
-      if (code === "Enter" || code === "Escape") { closeGarage(); return; }
-      if (code === "KeyW" || code === "ArrowUp") {
-        closeGarage();
-        input.up = true;
-        return;
-      }
-      return;
-    }
 
     if (code === "Escape" && !ev.repeat) {
       openMainMenu();
@@ -1427,7 +1420,7 @@ function updateHUD(dt) {
 //   • Diğer 9 araç ana menü açıldıktan sonra arka planda yüklenir.
 //   • Her adım zaman aşımına ve yedek plana sahiptir.
 //   • Sağlam mod: gölgeler/kaplama kalitesi düşer, oyun her hâlükârda açılır.
-const ALL_CAR_FILES = CARS_CATALOG.map((car) => assetName(car.file));
+const ALL_CAR_FILES = CARS_CATALOG.filter((car) => !car.procedural).map((car) => assetName(car.file));
 const STARTUP_CAR_FILES = ["nissan_r34_brian.glb"];
 const TRACK_FILES = ["track.glb", "track_meta.json", "cars_meta.json", "track_physics.bin"];
 
@@ -1644,7 +1637,7 @@ function startRenderLoop() {
       physics,
       activeCarWrapper,
       curCar,
-      carsMeta[curCar.id]?.wheels,
+      wheelsMetaFor(curCar),
       !anyOverlayPause && input.handbrake
     );
     sound.update(

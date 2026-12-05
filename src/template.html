@@ -41,25 +41,34 @@
       </div>
     </div>
 
-    <!-- HOT DRİFT ANA MENÜ (OYNA · MAĞAZA · PLATFORM SEÇİMİ) -->
+    <!-- HOT DRİFT ANA MENÜ (ARABA · OYUN · MAĞAZA) -->
     <div id="main-menu" class="main-menu-overlay hidden">
       <div class="main-menu-shell">
         <div class="menu-hero">
-          <div class="flame-pill">🔥 TOKYO DRIFT · 10 EFSANE ARAÇ · MAĞAZA</div>
+          <div class="flame-pill">🔥 TOKYO DRIFT · 12 EFSANE ARAÇ · MAĞAZA</div>
           <h1 class="brand-logo hero-size">
             <span class="hot-word">HOT</span> <span class="drift-word">DRİFT</span>
           </h1>
           <p class="menu-tagline">
-            R34, VeilSide RX-7, APR Evo IX, Supra MK4, Doğan SLX ve fazlası! Drift at, para kazan, garajını doldur.
+            R34, VeilSide RX-7, Aventador, 911 Carrera 4S ve fazlası! Drift at, para kazan, garajını doldur.
           </p>
         </div>
 
-        <!-- ANA MENÜ BUTONLARI: Araba Oyna · Mağaza -->
+        <!-- ANA MENÜ BUTONLARI: Araba · Oyun · Mağaza -->
         <div class="menu-main-actions">
+          <button id="btn-garage-menu" class="menu-big-btn garage-btn" type="button">
+            <span class="mbb-icon">🚗</span>
+            <span class="mbb-text">
+              <strong>ARABA</strong>
+              <small id="garage-menu-hint">Garajın · aracını seç</small>
+            </span>
+            <span class="mbb-go">→</span>
+          </button>
+
           <button id="btn-play-game" class="menu-big-btn play-btn" type="button">
             <span class="mbb-icon">🏁</span>
             <span class="mbb-text">
-              <strong>ARABA OYNA</strong>
+              <strong>OYUN</strong>
               <small id="play-mode-hint">Piste çık ve yanla</small>
             </span>
             <span class="mbb-go">▶</span>
@@ -69,60 +78,20 @@
             <span class="mbb-icon">🏪</span>
             <span class="mbb-text">
               <strong>MAĞAZA</strong>
-              <small>Araç satın al · kod gir</small>
+              <small id="shop-menu-hint">Araç satın al · kod gir</small>
             </span>
             <span class="mbb-go">→</span>
           </button>
         </div>
 
-        <!-- PC vs MOBİL Seçim Kartları -->
-        <div class="platform-grid">
-          <button id="btn-choose-pc" class="platform-card pc-card" type="button">
-            <div class="platform-icon">💻</div>
-            <div class="platform-badge">MASAÜSTÜ / LAPTOP</div>
-            <h2>PC MODU</h2>
-            <p>
-              Klavye kontrolleri, yüksek çözünürlüklü gölgeler ve tam ekran yarış göstergeleri. WASD ile yanla!
-            </p>
-            <div class="platform-keys">
-              <span><kbd>WASD</kbd> Sürüş</span>
-              <span><kbd>SPACE</kbd> El Freni</span>
-              <span><kbd>E</kbd> Garaj</span>
-              <span><kbd>M</kbd> Mağaza</span>
-            </div>
-            <div class="platform-cta">PC İLE OYNA →</div>
-          </button>
-
-          <button id="btn-choose-mobile" class="platform-card mobile-card" type="button">
-            <div class="platform-icon">📱</div>
-            <div class="platform-badge">TELEFON / TABLET</div>
-            <h2>MOBİL MODU</h2>
-            <p>
-              Dokunmatik gaz/fren/drift pedalları, kaydırmalı direksiyon ve akıcı 60 FPS mobil sürüş.
-            </p>
-            <div class="platform-keys">
-              <span>👆 Dokunmatik Pedal</span>
-              <span>🚗 10 Araç Garajı</span>
-              <span>🏪 Mağaza</span>
-            </div>
-            <div class="platform-cta mobile-cta">MOBİL İLE OYNA →</div>
-          </button>
-        </div>
-
-        <!-- Cüzdan + Aktif Araç + Bölge -->
-        <div class="menu-bottom-bar">
-          <div class="menu-car-preview-bar wallet-bar">
-            <span class="bar-label">PARA:</span>
-            <strong id="menu-money">15.000 ₺</strong>
-            <span id="menu-garage-count" class="garage-count">1/10 ARAÇ</span>
-          </div>
-
+        <!-- Platform + Bölge -->
+        <div class="menu-option-row">
           <div class="menu-car-preview-bar">
-            <span class="bar-label">AKTİF ARAÇ:</span>
-            <strong id="menu-car-name">Tofaş Doğan SLX</strong>
-            <button id="btn-menu-cycle-car" class="mini-action-btn" type="button">
-              🚗 Değiştir (E)
-            </button>
+            <span class="bar-label">MOD:</span>
+            <div class="mode-toggle" role="group" aria-label="Oyun modu">
+              <button id="btn-choose-pc" class="mode-chip pc-chip" type="button">💻 PC</button>
+              <button id="btn-choose-mobile" class="mode-chip mobile-chip" type="button">📱 MOBİL</button>
+            </div>
           </div>
 
           <div class="menu-car-preview-bar">
@@ -133,6 +102,23 @@
               <option value="2">📍 Touge Dağ Etabı</option>
               <option value="3">📍 Paddock / Pit</option>
             </select>
+          </div>
+        </div>
+
+        <!-- Cüzdan + Aktif Araç -->
+        <div class="menu-bottom-bar">
+          <div class="menu-car-preview-bar wallet-bar">
+            <span class="bar-label">PARA:</span>
+            <strong id="menu-money">15.000 ₺</strong>
+            <span id="menu-garage-count" class="garage-count">1/12 ARAÇ</span>
+          </div>
+
+          <div class="menu-car-preview-bar">
+            <span class="bar-label">AKTİF ARAÇ:</span>
+            <strong id="menu-car-name">Tofaş Doğan SLX</strong>
+            <button id="btn-menu-cycle-car" class="mini-action-btn" type="button">
+              🚗 Değiştir (E)
+            </button>
           </div>
         </div>
       </div>
@@ -334,14 +320,23 @@
           </div>
         </div>
 
-        <!-- Promo kod kutusu -->
+        <!-- Promo kod kutusu (örnek kod gösterilmez) -->
         <div class="shop-code-box">
           <div class="shop-code-text">
-            <h3>🎟️ İNDİRİM / PROMO KODU</h3>
+            <h3>🎟️ PROMO KODU</h3>
             <p>Kodunu gir, hesabına para ekle. Her kod yalnızca bir kez kullanılabilir.</p>
           </div>
           <div class="shop-code-form">
-            <input id="shop-code-input" class="shop-input" type="text" maxlength="16" placeholder="KODUNU YAZ (örn: HOT)" autocomplete="off" />
+            <input
+              id="shop-code-input"
+              class="shop-input"
+              type="text"
+              maxlength="16"
+              placeholder="KODUNU YAZ"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+            />
             <button id="btn-redeem-code" class="shop-cta" type="button">KULLAN</button>
           </div>
           <p id="shop-code-msg" class="shop-code-msg"></p>

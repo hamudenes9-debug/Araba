@@ -6,7 +6,7 @@
  * PMREMGenerator) test şimi ile değiştirilir; Three.js'in geri kalanı gerçektir.
  *
  * Senaryolar:
- *   1. Gömülü (tek dosya HTML) mutlu yol → menü + 10 araç
+ *   1. Gömülü (tek dosya HTML) mutlu yol → menü + katalogdaki tüm araçlar
  *   2. Gömülü etiketler HİÇ yok + ağ yok → sonsuz bekleme olmadan çıkış yolu
  *   3. Bozuk GLB → yedek model ile oyun yine açılır
  *   4. Eski tarayıcı (createImageBitmap yok) → yine açılır
@@ -153,7 +153,7 @@ console.log("Bundle hazır.\n");
   let loadedCars = 0;
   if (api) {
     api.wallet.addMoney(50_000_000);
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < api.catalog.length; i++) {
       try {
         const car = api.catalog?.[i];
         if (car && !api.wallet.owns(car.id)) api.wallet.buy(car.id, car.price);
@@ -168,7 +168,11 @@ console.log("Bundle hazır.\n");
   log(!!state?.assetsReady, "assetsReady = true", `${elapsed} ms`);
   log(menuOpen, "Ana menü açıldı (PC / MOBİL seçimi)");
   log(barWidth === "100%" && percent === "%100", "İlerleme çubuğu %100", `${barWidth} / ${percent}`);
-  log(loadedCars === 10, "10 aracın tamamı yüklendi", `${loadedCars}/10`);
+  log(
+    loadedCars === (api?.catalog?.length || 0),
+    "Tüm araçlar yüklendi",
+    `${loadedCars}/${api?.catalog?.length ?? "?"}`
+  );
   log(elapsed < 30000, "Boot < 30 sn", `${(elapsed / 1000).toFixed(1)} sn`);
   window.close();
 }

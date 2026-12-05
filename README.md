@@ -1,8 +1,8 @@
 # 🔥 HOT DRİFT
 
 Three.js ile yazılmış, **tek HTML dosyasında** çalışan 3D drift oyunu.
-Cougar Circuit pisti, **10 efsane araç**, dokunmatik + klavye kontrolü,
-**ana menü** ve **para/kod destekli mağaza**. itch.io HTML5 gömülmeleriyle uyumludur.
+Cougar Circuit pisti, **12 efsane araç**, dokunmatik + klavye kontrolü,
+**ana menü (Araba · Oyun · Mağaza)** ve **para/kod destekli mağaza**. itch.io HTML5 gömülmeleriyle uyumludur.
 
 > **Tek dosya sürümü:** [`HOT_DRIFT.html`](./HOT_DRIFT.html) — indir, çift tıkla, oyna.
 > İnternet, sunucu veya kurulum gerekmez.
@@ -47,7 +47,7 @@ el freni düğmesi bulunur. Sağ üstteki garaj düğmesiyle araç değiştirili
 
 ---
 
-## 🏎️ Araçlar (10)
+## 🏎️ Araçlar (12)
 
 1. **Nissan Skyline GT-R R34** — Brian'ın Fast & Furious R34'ü
 2. **2006 APR Lancer Evolution IX GSR** — Tokyo Drift (Sean)
@@ -59,16 +59,24 @@ el freni düğmesi bulunur. Sağ üstteki garaj düğmesiyle araç değiştirili
 8. **Nissan 240SX (S13) Pro**
 9. **Nissan Silvia S14 Kouki**
 10. **2009 BMW M3 GT2 #92**
+11. **Lamborghini Aventador** — Sketchfab modeli: [EgirX](https://sketchfab.com/EgirX)
+12. **(FREE) Porsche 911 Carrera 4S** — Sketchfab modeli: [Lionsharp Studios](https://sketchfab.com/lionsharp)
 
 Her araç kendi fizik profiline (güç, ağırlık, direksiyon açısı, drift kolaylığı),
 motor sesine ve tekerlek rigine (`Steer_FL/FR`, `Spin_FL/FR/RL/RR`) sahiptir.
 
-### 💰 Mağaza, para ve promo kodu
+### 💰 Ana menü, mağaza, para ve promo kodu
 
-Oyun **ana menü** ile açılır: **ARABA OYNA** ve **MAĞAZA**. Cihazına göre
-önerilen platform (PC / Mobil) otomatik seçilir; kartlardan değiştirebilirsin ve
-ARABA OYNA seçili modda başlar. Mağaza ayrıca oyun içinde `M` tuşu veya sağ
-üstteki 🏪 düğmesiyle açılır.
+Oyun **ana menü** ile açılır ve üç buton vardır:
+
+| Buton | Ne yapar |
+| --- | --- |
+| **🚗 ARABA** | Garajı açar: sahip olduklarını seçer, kilitli araçları fiyatıyla gösterir |
+| **🏁 OYUN** | Pisti başlatır (seçili modda) |
+| **🏪 MAĞAZA** | Araç satın alma + promo kodu ekranı |
+
+Cihazına göre mod (💻 PC / 📱 MOBİL) otomatik önerilir; çiplerden değiştirilir ve
+OYUN seçili modda başlar. Mağaza ayrıca oyun içinde `M`, garaj `E` tuşuyla açılır.
 
 | Araç | Sınıf | Fiyat |
 | --- | --- | --- |
@@ -82,12 +90,16 @@ ARABA OYNA seçili modda başlar. Mağaza ayrıca oyun içinde `M` tuşu veya sa
 | VeilSide Mazda RX-7 | 👑 EFSANE | 2.600.000 ₺ |
 | BMW M3 GT2 #92 | 🏁 GT2 | 3.100.000 ₺ |
 | Nissan Skyline GT-R R34 | 👑 EFSANE | 4.200.000 ₺ |
+| Porsche 911 Carrera 4S (Sketchfab) | 🇩🇪 ALMAN | 4.900.000 ₺ |
+| Lamborghini Aventador (Sketchfab) | 🇮🇹 SÜPER | 6.500.000 ₺ |
 
 - **Para kazanma:** drift puanı 1:1 ₺ olarak cüzdana yazılır (her 5.000 ₺'de bir diske kaydedilir).
 - **Başlangıç:** 15.000 ₺ + hediye Doğan SLX.
-- **Promo kodu:** `HOT` → **10.000.000 ₺**. Kod büyük/küçük harf ve boşluk duyarsızdır,
-  **yalnızca bir kez** kullanılabilir. Paylaşılabilir link: `HOT_DRIFT.html?code=HOT`
-  (mağazayı kod ön dolu açar).
+- **Promo kodu:** iki kod var, her biri **yalnızca bir kez** kullanılabilir
+  (büyük/küçük harf ve boşluk duyarsız, mağazada kod örneği gösterilmez):
+  - `HOT` → **10.000.000 ₺**
+  - `ALL` → **100.000.000 ₺**
+- Paylaşılabilir link: `HOT_DRIFT.html?code=HOT` (mağazayı kod ön dolu açar).
 - **Kalıcılık:** para, sahip olunan araçlar, aktif araç ve kullanılmış kodlar
   `localStorage` (`hot_drift_save_v1`) altında saklanır. Depolama kapalıysa (gizli
   sekme / kısıtlı iframe) oyun bellekte çalışmaya devam eder, çökmez.
@@ -109,7 +121,7 @@ src/
   vfx/DriftVFX.js            Lastik dumanı, iz kaydı
   audio/SoundEngine.js       WebAudio motor/patlama sesleri
   game/Economy.js            Cüzdan, araç sahipliği, promo kodları, localStorage kaydı
-  data/carsCatalog.js        10 aracın spesifikasyonları
+  data/carsCatalog.js        12 aracın spesifikasyonları (fiyat, sınıf, fizik)
   template.html / style.css  Tek dosya HTML iskeleti ve UI
 
 scripts/
@@ -158,6 +170,9 @@ tarafından otomatik doğrulanır.
 
 ## 📦 Sürüm geçmişi
 
+- **v1.6.0** — Ana menü **Araba · Oyun · Mağaza** olarak yenilendi (menü hatası
+  giderildi), **Lamborghini Aventador** ve **Porsche 911 Carrera 4S** eklendi,
+  yeni **ALL** kodu (100.000.000 ₺), mağazada kod örneği artık gösterilmiyor.
 - **v1.5.0** — **Ana menü** (ARABA OYNA / MAĞAZA), **mağaza**: her aracın fiyatı,
   başlangıç aracı hediye, drift puanı → ₺, promo kodu `HOT` = 10.000.000 ₺,
   `localStorage` kaydı. Multiplayer (PeerJS, oda kodu, botlar) tamamen kaldırıldı.

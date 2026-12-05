@@ -21,6 +21,7 @@ export const STARTER_CAR_ID = "dogan_slx";
  */
 export const PROMO_CODES = {
   HOT: { money: 10_000_000, label: "HOT — 10.000.000 ₺" },
+  ALL: { money: 100_000_000, label: "ALL — 100.000.000 ₺" },
 };
 
 export function normalizeCode(raw) {

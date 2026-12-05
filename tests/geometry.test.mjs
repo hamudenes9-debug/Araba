@@ -9,6 +9,8 @@ import fs from "fs";
 import path from "path";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { CARS_CATALOG } from "../src/data/carsCatalog.js";
+import { buildFallbackCarModel } from "../src/game/ProceduralCar.js";
 
 const dir = process.argv[2] || "public/models";
 const cars = [
@@ -60,5 +62,22 @@ for (const car of cars) {
     `tris=${String(tri).padStart(6)}, rig=${okRig ? "OK" : "EKSİK " + missing.join(",")}`
   );
 }
+// --- Prosedürel gövdeler (GLB'si olmayan Sketchfab araçları) ---
+for (const car of CARS_CATALOG.filter((c) => c.procedural)) {
+  const grp = buildFallbackCarModel(car);
+  grp.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(grp);
+  const size = box.getSize(new THREE.Vector3());
+  const missing = RIG.filter((n) => !grp.getObjectByName(n));
+  const ok =
+    size.z > 3.4 && size.z < 5.8 && size.x > 1.4 && size.x < 2.6 && size.y > 0.8 && size.y < 2.4 && !missing.length;
+  if (!ok) fail++;
+  console.log(
+    `${ok ? "PASS ✅" : "FAIL ❌"} ${car.name.slice(0, 24).padEnd(24)} ` +
+    `prosedürel gövde ${size.x.toFixed(2)}×${size.y.toFixed(2)}×${size.z.toFixed(2)} m, ` +
+    `rig=${missing.length ? "EKSİK " + missing.join(",") : "OK"}`
+  );
+}
+
 console.log(fail ? `\n${fail} model sorunlu!` : "\nTüm modeller sağlam.");
 process.exit(fail ? 1 : 0);

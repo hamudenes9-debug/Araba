@@ -79,6 +79,11 @@ const makeWallet = () => new Wallet({ allCarIds: ALL_IDS, freeCarIds: [STARTER_C
   check(w.redeemCode("   ").reason === "Kod boş", "Boş kod reddedilir");
   check(normalizeCode(" hot ") === "HOT" && normalizeCode("h-o t") === "HOT", "Kod normalize (boşluk/tire) çalışıyor");
 
+  // ALL kodu 100.000.000 ₺ verir
+  const allCode = w.redeemCode("all");
+  check(allCode.ok && allCode.money === 100_000_000, "ALL kodu 100.000.000 ₺ verir", String(allCode.money));
+  check(!w.redeemCode("ALL").ok, "ALL kodu ikinci kez kullanılamaz");
+
   // Parayla satın alma
   const moneyBefore = w.money;
   const buy = w.buy(r34.id, r34.price);
@@ -134,7 +139,7 @@ const makeWallet = () => new Wallet({ allCarIds: ALL_IDS, freeCarIds: [STARTER_C
   const doc = new JSDOM(template).window.document;
 
   const requiredIds = [
-    "main-menu", "btn-play-game", "btn-open-shop-2", "btn-open-shop",
+    "main-menu", "btn-garage-menu", "btn-play-game", "btn-open-shop-2", "btn-open-shop",
     "shop-modal", "shop-cars", "shop-money", "shop-code-input",
     "btn-redeem-code", "shop-code-msg", "btn-close-shop",
     "menu-money", "menu-garage-count", "hud-money", "hud-session-earn",
@@ -143,10 +148,22 @@ const makeWallet = () => new Wallet({ allCarIds: ALL_IDS, freeCarIds: [STARTER_C
   const missing = requiredIds.filter((id) => !doc.getElementById(id));
   check(missing.length === 0, "Mağaza/menü DOM kimliklerinin hepsi mevcut", missing.join(", "));
 
-  const playText = doc.getElementById("btn-play-game")?.textContent.trim().toUpperCase() || "";
-  const shopText = doc.getElementById("btn-open-shop-2")?.textContent.trim().toUpperCase() || "";
-  check(playText.includes("ARABA OYNA"), "Ana menüde 'ARABA OYNA' butonu var", playText.replace(/\s+/g, " "));
-  check(shopText.includes("MAĞAZA"), "Ana menüde 'MAĞAZA' butonu var", shopText.replace(/\s+/g, " "));
+  const menuText = (id) => doc.getElementById(id)?.textContent.replace(/\s+/g, " ").trim().toUpperCase() || "";
+  check(menuText("btn-garage-menu").includes("ARABA"), "Ana menüde 'ARABA' butonu var", menuText("btn-garage-menu"));
+  check(menuText("btn-play-game").includes("OYUN"), "Ana menüde 'OYUN' butonu var", menuText("btn-play-game"));
+  check(menuText("btn-open-shop-2").includes("MAĞAZA"), "Ana menüde 'MAĞAZA' butonu var", menuText("btn-open-shop-2"));
+  const order = ["btn-garage-menu", "btn-play-game", "btn-open-shop-2"].map((id) =>
+    [...doc.querySelectorAll(".menu-main-actions [id]")].findIndex((el) => el.id === id)
+  );
+  check(order[0] < order[1] && order[1] < order[2], "Buton sırası: Araba · Oyun · Mağaza", order.join(" < "));
+
+  // Mağazada örnek kod gösterilmemeli
+  const codeInput = doc.getElementById("shop-code-input");
+  const placeholder = `${codeInput.placeholder} ${doc.getElementById("shop-code-input").value}`;
+  // "HOT DRİFT" marka adı hariç tutulur; promo kod örneği gösterilmemeli
+  const shopText = doc.getElementById("shop-modal").textContent.replace(/HOT DR[İI]FT/gi, "");
+  check(!/\b(HOT|ALL)\b/.test(shopText), "Mağaza metinlerinde örnek kod gösterilmiyor");
+  check(!/\b(HOT|ALL)\b/.test(placeholder), "Kod alanı placeholder örnek kod içermiyor", placeholder.trim());
 
   const htmlAndCss = template + css;
   const mpLeftovers = [
@@ -249,17 +266,35 @@ function buildHtml(js) {
   check(!!api?.getLoadState?.().assetsReady, "Oyun boot etti (mağaza testi)", `${Date.now() - started} ms`);
   check(visible("main-menu"), "Açılışta ANA MENÜ görünür");
   check(doc.getElementById("menu-money").textContent.includes("15.000"), "Menüde başlangıç parası görünür", doc.getElementById("menu-money").textContent);
-  check(doc.getElementById("menu-garage-count").textContent.includes("1/" + CARS_CATALOG.length), "Menüde garaj sayacı 1/10", doc.getElementById("menu-garage-count").textContent);
+  check(doc.getElementById("menu-garage-count").textContent.includes("1/" + CARS_CATALOG.length),
+    `Menüde garaj sayacı 1/${CARS_CATALOG.length}`, doc.getElementById("menu-garage-count").textContent);
+
+  // ARABA butonu → garaj (menü açık kalır, kapatınca menüye döner)
+  click("btn-garage-menu");
+  check(visible("garage-modal"), "ARABA butonu garajı açıyor");
+  check(doc.querySelectorAll("#garage-cards .car-card").length === CARS_CATALOG.length,
+    "Garajda tüm araçlar listelenir", `${doc.querySelectorAll("#garage-cards .car-card").length}`);
+  check(doc.querySelectorAll("#garage-cards .car-card.locked").length === CARS_CATALOG.length - 1,
+    "Sahip olunmayan araçlar garajda kilitli görünür");
+  click("btn-close-garage");
+  check(!visible("garage-modal") && visible("main-menu"), "Garaj kapanınca ana menüye dönülür");
+
+  // MOD çipleri: oyunu başlatmadan sadece modu değiştirir
+  click("btn-choose-mobile");
+  check(api.getPlatformMode() === "mobile" && visible("main-menu"), "MOBİL çipi modu değiştirir, oyunu başlatmaz");
+  click("btn-choose-pc");
+  check(api.getPlatformMode() === "pc" && visible("main-menu"), "PC çipi modu değiştirir, oyunu başlatmaz");
 
   // MAĞAZA butonu
   click("btn-open-shop-2");
   check(visible("shop-modal"), "MAĞAZA butonu mağazayı açıyor");
   const cards = doc.querySelectorAll("#shop-cars .shop-car");
-  check(cards.length === CARS_CATALOG.length, "Mağazada 10 araç listelenir", `${cards.length}`);
+  check(cards.length === CARS_CATALOG.length, `Mağazada ${CARS_CATALOG.length} araç listelenir`, `${cards.length}`);
   check(doc.querySelectorAll("#shop-cars .shop-car.owned").length === 1, "Mağazada 1 araç 'sahip' olarak işaretli");
   const pricesShown = [...doc.querySelectorAll("#shop-cars .shop-price")].map((e) => e.textContent.trim());
   check(pricesShown.some((t) => t.includes("HEDİYE")), "Başlangıç aracı HEDİYE olarak gösterilir");
-  check(pricesShown.filter((t) => /₺/.test(t)).length === CARS_CATALOG.length - 1, "Diğer 9 araçta fiyat etiketi var");
+  check(pricesShown.filter((t) => /₺/.test(t)).length === CARS_CATALOG.length - 1,
+    `Diğer ${CARS_CATALOG.length - 1} araçta fiyat etiketi var`);
 
   // Para yetmeyen araçta satın alma engellenir + mesaj
   const r34Card = [...doc.querySelectorAll("#shop-cars .shop-car")].find((c) =>
@@ -292,6 +327,23 @@ function buildHtml(js) {
   check(api.wallet.owns("r34"), "Satın alınan araç garaja eklendi");
   check(api.wallet.money === STARTING_MONEY + 10_000_000 - 4_200_000, "Araç fiyatı cüzdandan düştü", `${api.wallet.money.toLocaleString("tr-TR")} ₺`);
   check(api.getCurrentCar().id === "r34", "Satın alınan araç aktif araç oldu", api.getCurrentCar().id);
+
+  // --- Yeni araçlar: Aventador + Porsche 911 (Sketchfab, prosedürel gövde) ---
+  for (const id of ["aventador", "porsche911"]) {
+    const car = CARS_CATALOG.find((c) => c.id === id);
+    check(!!car, `Katalogda yeni araç var: ${id}`, car?.name || "");
+    check(!!car?.procedural && !!car?.sketchfab, `${id}: Sketchfab kaynaklı prosedürel araç olarak işaretli`);
+    api.wallet.addMoney(car.price);
+    const bought = api.wallet.buy(id, car.price);
+    check(bought.ok, `${car.name} satın alınabiliyor`);
+    const ok = await api.selectCarByIndex(CARS_CATALOG.findIndex((c) => c.id === id), { silent: true });
+    check(ok && api.getCurrentCar().id === id, `${car.name} seçilip pistte kullanılabiliyor`, api.getCurrentCar().id);
+  }
+  const avent = CARS_CATALOG.find((c) => c.id === "aventador");
+  const porsche = CARS_CATALOG.find((c) => c.id === "porsche911");
+  check(avent.price > Math.max(...CARS_CATALOG.filter((c) => c.id !== "aventador").map((c) => c.price)),
+    "Aventador en pahalı araç (amiral)", `${avent.price.toLocaleString("tr-TR")} ₺`);
+  check(porsche.price === 4_900_000, "Porsche 911 fiyatı 4.900.000 ₺", `${porsche.price.toLocaleString("tr-TR")} ₺`);
   check(doc.querySelectorAll("#shop-cars .shop-car.owned").length === 2, "Mağaza satın alma sonrası yenilendi (2 sahip)");
 
   // Kilitli araç seçilmeye çalışılırsa mağazaya yönlendirilir
@@ -303,7 +355,7 @@ function buildHtml(js) {
   click("btn-close-shop");
   check(!visible("shop-modal"), "Mağaza kapatılabiliyor");
   click("btn-play-game");
-  check(!visible("main-menu"), "ARABA OYNA oyunu başlatıyor (menü kapanır)");
+  check(!visible("main-menu"), "OYUN butonu oyunu başlatıyor (menü kapanır)");
   check(!!window.localStorage.getItem(SAVE_KEY), "İlerleme localStorage'a yazıldı");
 
   const fatal = pageErrors.filter((e) => /SyntaxError|Unexpected token|is not defined/i.test(e));

@@ -139,6 +139,15 @@ export class SoundEngine {
     } else if (this.engineType === "tofas_abarti") {
       baseFreq = 52 + rpmNorm * 192;
       subRatio = 2.0;
+    } else if (this.engineType === "v12_super") {
+      // V12: yüksek devirde kesintisiz çığlık, alt devirde kalın homurtu
+      baseFreq = 74 + rpmNorm * 320;
+      subRatio = 1.5;
+    } else if (this.engineType === "flat6_911") {
+      // Boxer 6: 911'e özgü metalik, hafif titreşimli tını
+      const rasp = rpmNorm > 0.6 ? Math.sin(now * 24) * 4 : 0;
+      baseFreq = 64 + rpmNorm * 262 + rasp;
+      subRatio = 1.25;
     }
 
     this.osc1.frequency.setTargetAtTime(baseFreq, now, 0.03);
