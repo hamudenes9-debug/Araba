@@ -1,6 +1,8 @@
 export const CARS_CATALOG = [
   {
     id: "r34",
+    price: 4200000,
+    tier: "👑 EFSANE",
     keyNum: "1",
     name: "Nissan Skyline GT-R R34",
     subtitle: "Brian's Fast & Furious • RB26DETT",
@@ -40,6 +42,8 @@ export const CARS_CATALOG = [
   },
   {
     id: "evo9",
+    price: 1750000,
+    tier: "🇯🇵 JDM",
     keyNum: "2",
     name: "2006 APR Lancer Evo IX",
     subtitle: "Tokyo Drift • APR Widebody • 4G63T",
@@ -79,6 +83,8 @@ export const CARS_CATALOG = [
   },
   {
     id: "rx7",
+    price: 2600000,
+    tier: "🇯🇵 JDM",
     keyNum: "3",
     name: "1997 VeilSide Mazda RX-7",
     subtitle: "Han's Fortune FD • 13B Rotary",
@@ -118,6 +124,8 @@ export const CARS_CATALOG = [
   },
   {
     id: "supra",
+    price: 2200000,
+    tier: "🇯🇵 JDM",
     keyNum: "4",
     name: "TOYOTA SUPRA MK4",
     subtitle: "FNF Edition • 2JZ-GTE Twin-Turbo",
@@ -157,6 +165,8 @@ export const CARS_CATALOG = [
   },
   {
     id: "dogan_slx",
+    price: 0,
+    tier: "🎁 BAŞLANGIÇ",
     keyNum: "5",
     name: "1993 Tofaş Doğan SLX",
     subtitle: "SLX Exclusive • 6-Kol Jant • 16 SLX 93",
@@ -196,6 +206,8 @@ export const CARS_CATALOG = [
   },
   {
     id: "m4",
+    price: 950000,
+    tier: "🇩🇪 ALMAN",
     keyNum: "6",
     name: "2021 BMW M4 Competition",
     subtitle: "G82 Coupé • S58 TwinPower Turbo",
@@ -238,6 +250,8 @@ export const CARS_CATALOG = [
   },
   {
     id: "s15",
+    price: 640000,
+    tier: "🇯🇵 JDM",
     keyNum: "7",
     name: "Nissan Silvia S15 Drift",
     subtitle: "SR20DET Açık Motor • Blitz 03 Jant",
@@ -268,6 +282,8 @@ export const CARS_CATALOG = [
   },
   {
     id: "240sx",
+    price: 420000,
+    tier: "🇯🇵 JDM",
     keyNum: "8",
     name: "Nissan 240SX (S13) Pro",
     subtitle: "Advan & Work VS-KF • Rollcage",
@@ -298,6 +314,8 @@ export const CARS_CATALOG = [
   },
   {
     id: "s14",
+    price: 520000,
+    tier: "🇯🇵 JDM",
     keyNum: "9",
     name: "Nissan Silvia S14 Kouki",
     subtitle: "Widebody JDM • GT Kanat • Özel Renk",
@@ -340,6 +358,8 @@ export const CARS_CATALOG = [
   },
   {
     id: "bmw",
+    price: 3100000,
+    tier: "🏁 GT2",
     keyNum: "0",
     name: "2009 BMW M3 GT2 #92",
     subtitle: "Rahal Letterman V8 • GT2 Widebody",

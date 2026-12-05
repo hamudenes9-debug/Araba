@@ -9,7 +9,7 @@
     <!-- Tek dosya (standalone) derlemesinde varlıklar HTML içine gömülüdür.
          Bu işaret, yükleyicinin etiketleri beklemesi gerektiğini anlamasını sağlar. -->
     <meta name="hot-drift-assets" content="embedded" />
-    <title>HOT DRİFT — 3D Online Drift Oyunu (PC &amp; Mobil • 10 Araç)</title>
+    <title>HOT DRİFT — 3D Drift Oyunu (PC &amp; Mobil • 10 Araç • Mağaza)</title>
     <!-- INLINE_CSS -->
   </head>
   <body class="mode-pc menu-open">
@@ -18,7 +18,7 @@
     <!-- Yükleme Ekranı -->
     <div id="loading-screen">
       <div class="loader-card">
-        <div class="flame-pill">🔥 FAST &amp; FURIOUS • TOKYO DRIFT • MULTIPLAYER</div>
+        <div class="flame-pill">🔥 FAST &amp; FURIOUS • TOKYO DRIFT • 10 ARAÇ</div>
         <h1 class="brand-logo"><span class="hot-word">HOT</span> <span class="drift-word">DRİFT</span></h1>
         <p id="loading-status">Cougar Circuit haritası ve 10 efsane araç çıkartılıyor...</p>
         <div class="progress-track">
@@ -30,7 +30,7 @@
         </div>
         <div class="loader-tips">
           <span>🏎️ 10 Efsane 3D Drift Aracı</span>
-          <span>🌐 Online Multiplayer (WebRTC)</span>
+          <span>🏪 Araç Mağazası &amp; Para Sistemi</span>
           <span>💻 PC &amp; 📱 Mobil Uyumlu</span>
         </div>
         <div id="loading-hint" class="loading-hint hidden">
@@ -41,11 +41,11 @@
       </div>
     </div>
 
-    <!-- HOT DRİFT ANA MENÜ (PC, MOBİL VE MULTIPLAYER SEÇİM EKRANI) -->
+    <!-- HOT DRİFT ANA MENÜ (OYNA · MAĞAZA · PLATFORM SEÇİMİ) -->
     <div id="main-menu" class="main-menu-overlay hidden">
       <div class="main-menu-shell">
         <div class="menu-hero">
-          <div class="flame-pill">🔥 TOKYO DRIFT &amp; ONLINE MULTIPLAYER SÜRÜMÜ</div>
+          <div class="flame-pill">🔥 TOKYO DRIFT · 10 EFSANE ARAÇ · MAĞAZA</div>
           <h1 class="brand-logo hero-size">
             <span class="hot-word">HOT</span> <span class="drift-word">DRİFT</span>
           </h1>
@@ -61,13 +61,13 @@
             <div class="platform-badge">MASAÜSTÜ / LAPTOP</div>
             <h2>PC MODU</h2>
             <p>
-              Klavye kontrolleri, yüksek çözünürlüklü gölgeler, Online Multiplayer lobi ve tam ekran yarış göstergeleri.
+              Klavye kontrolleri, yüksek çözünürlüklü gölgeler ve tam ekran yarış göstergeleri. WASD ile yanla!
             </p>
             <div class="platform-keys">
               <span><kbd>WASD</kbd> Sürüş</span>
               <span><kbd>SPACE</kbd> El Freni</span>
-              <span><kbd>E</kbd> 10 Araba</span>
-              <span><kbd>P</kbd> Multiplayer</span>
+              <span><kbd>E</kbd> Garaj</span>
+              <span><kbd>M</kbd> Mağaza</span>
             </div>
             <div class="platform-cta">PC İLE OYNA →</div>
           </button>
@@ -77,30 +77,49 @@
             <div class="platform-badge">TELEFON / TABLET</div>
             <h2>MOBİL MODU</h2>
             <p>
-              Dokunmatik gaz/fren/drift pedalları, kaydırmalı direksiyon, Online Multiplayer oda sistemi ve akıcı 60 FPS.
+              Dokunmatik gaz/fren/drift pedalları, kaydırmalı direksiyon ve akıcı 60 FPS mobil sürüş.
             </p>
             <div class="platform-keys">
               <span>👆 Dokunmatik Pedal</span>
               <span>🚗 10 Araç Garajı</span>
-              <span>🌐 Online Oda</span>
+              <span>🏪 Mağaza</span>
             </div>
             <div class="platform-cta mobile-cta">MOBİL İLE OYNA →</div>
           </button>
         </div>
 
-        <!-- Ana Menü Alt Hızlı Araç, Pist ve Multiplayer Çubuğu -->
+        <!-- ANA MENÜ BUTONLARI: Araba Oyna · Mağaza -->
+        <div class="menu-main-actions">
+          <button id="btn-play-game" class="menu-big-btn play-btn" type="button">
+            <span class="mbb-icon">🏁</span>
+            <span class="mbb-text">
+              <strong>ARABA OYNA</strong>
+              <small>Piste çık ve yanla</small>
+            </span>
+          </button>
+
+          <button id="btn-open-shop-2" class="menu-big-btn shop-btn" type="button">
+            <span class="mbb-icon">🏪</span>
+            <span class="mbb-text">
+              <strong>MAĞAZA</strong>
+              <small>Araç satın al · kod gir</small>
+            </span>
+          </button>
+        </div>
+
+        <!-- Cüzdan + Aktif Araç + Bölge -->
         <div class="menu-bottom-bar">
-          <div class="menu-car-preview-bar">
-            <span class="bar-label">AKTİF ARAÇ:</span>
-            <strong id="menu-car-name">Nissan Skyline GT-R R34</strong>
-            <button id="btn-menu-cycle-car" class="mini-action-btn" type="button">
-              🚗 Değiştir (E)
-            </button>
+          <div class="menu-car-preview-bar wallet-bar">
+            <span class="bar-label">PARA:</span>
+            <strong id="menu-money">15.000 ₺</strong>
+            <span id="menu-garage-count" class="garage-count">1/10 ARAÇ</span>
           </div>
 
           <div class="menu-car-preview-bar">
-            <button id="btn-menu-mp" class="mp-highlight-btn" type="button">
-              🌐 MULTIPLAYER LOBİ (ODA KUR / KATIL)
+            <span class="bar-label">AKTİF ARAÇ:</span>
+            <strong id="menu-car-name">Tofaş Doğan SLX</strong>
+            <button id="btn-menu-cycle-car" class="mini-action-btn" type="button">
+              🚗 Değiştir (E)
             </button>
           </div>
 
@@ -137,9 +156,9 @@
       </div>
 
       <div class="quick-pills">
-        <button id="btn-open-mp" class="pill-btn mp-pill" title="Online Multiplayer &amp; Tandem Botlar (P)">
-          <span class="key-mini pc-only-inline">P</span>
-          <span id="mp-pill-label">🌐 MULTIPLAYER</span>
+        <button id="btn-open-shop" class="pill-btn shop-pill" title="Mağaza (M Tuşu)">
+          <span class="pill-icon">🏪</span>
+          <span>MAĞAZA</span>
         </button>
         <button id="btn-assist-toggle" class="pill-btn active" title="Kolay Drift Modu Aç/Kapat (Q)">
           <span class="key-mini pc-only-inline">Q</span>
@@ -154,7 +173,7 @@
           <span>YOLA DÖN</span>
         </button>
         <button id="btn-mute" class="pill-btn" title="Sesi Aç/Kapat (M)">
-          <span class="key-mini pc-only-inline">M</span>
+          <span class="key-mini pc-only-inline">V</span>
           <span id="mute-label">SES: AÇIK</span>
         </button>
       </div>
@@ -175,7 +194,7 @@
       <div id="drift-callout" class="drift-callout"></div>
     </div>
 
-    <!-- Üst Sağ: Toplam Drift Puanı + Multiplayer Canlı Sıralama -->
+    <!-- Üst Sağ: Toplam Drift Puanı + Cüzdan -->
     <div id="hud-top-right-wrap" class="game-hud">
       <div id="hud-top-right" class="hud-panel score-summary">
         <div class="score-block">
@@ -189,13 +208,16 @@
         </div>
       </div>
 
-      <!-- Multiplayer Oda & Canlı Oyuncu Sıralaması -->
-      <div id="mp-hud-card" class="mp-hud-card hidden">
-        <div class="mp-hud-header">
-          <span id="mp-hud-room">🌐 ONLINE LOBİ</span>
-          <button id="btn-copy-room" class="mp-copy-btn" type="button" title="Oda Kodunu Kopyala">📋 KOPYALA</button>
+      <!-- Cüzdan: kazanılan para burada birikir -->
+      <div class="wallet-card">
+        <div class="wallet-row">
+          <span class="wallet-label">💰 PARA</span>
+          <strong id="hud-money">15.000 ₺</strong>
         </div>
-        <div id="mp-leaderboard" class="mp-leaderboard"></div>
+        <div class="wallet-sub">
+          <span>Bu seansta: <strong id="hud-session-earn">+0 ₺</strong></span>
+          <span id="hud-money-hint">Drift at, para kazan!</span>
+        </div>
       </div>
     </div>
 
@@ -218,7 +240,7 @@
         <span><kbd>SPACE</kbd> El Freni</span>
         <span><kbd>SHIFT</kbd> Nitro</span>
         <span><kbd>E</kbd> Garaj</span>
-        <span><kbd>P</kbd> Online</span>
+        <span><kbd>M</kbd> Mağaza</span>
       </div>
     </div>
 
@@ -292,87 +314,38 @@
       </div>
     </div>
 
-    <!-- [P] ONLINE MULTIPLAYER LOBİ MODALI (itch.io & WebRTC P2P Uyumlu) -->
-    <div id="mp-modal" class="garage-overlay hidden">
-      <div class="mp-modal-card">
+    <!-- MAĞAZA MODALI (araç satın alma + promo kod) -->
+    <div id="shop-modal" class="garage-overlay hidden">
+      <div class="shop-modal-card">
         <div class="garage-header">
           <div>
-            <span class="garage-kicker">🌐 WEBRTC P2P • ITCH.IO &amp; TARAYICI UYUMLU</span>
-            <h2>ONLINE MULTIPLAYER &amp; TANDEM DRİFT</h2>
-            <p>Sunucu kurmadan doğrudan oda koduyla arkadaşlarınla veya hızlı lobiyle yan yana drift at!</p>
+            <span class="garage-kicker">🏪 HOT DRİFT MAĞAZASI</span>
+            <h2>ARAÇ MAĞAZASI</h2>
+            <p>Drift puanlarınla para kazan, hayalindeki aracı satın al. Elinde olan araçlar işaretlidir.</p>
           </div>
-          <button id="btn-close-mp" class="drive-cta-btn" type="button">PİSTE DÖN ↵</button>
-        </div>
-
-        <!-- ODA KODU: her zaman görünür, tek tıkla kopyalanır -->
-        <div id="mp-room-panel" class="mp-room-panel">
-          <div class="mp-room-code-block">
-            <span class="mp-room-label">ODA KODUN</span>
-            <strong id="mp-room-code">—</strong>
-            <small id="mp-room-role">Oda kur veya kodla katıl</small>
-          </div>
-          <div class="mp-share-buttons">
-            <button id="btn-copy-code-main" class="mp-btn mp-btn-cyan mp-copy-btn" type="button">
-              📋 KODU KOPYALA
-            </button>
-            <button id="btn-share-link" class="mp-btn mp-btn-ghost mp-copy-btn" type="button">
-              🔗 DAVET LİNKİ
-            </button>
-          </div>
-        </div>
-
-        <div class="mp-status-banner">
-          <span>DURUM:</span>
-          <strong id="mp-modal-status">Çevrimdışı (Tek Oyunculu)</strong>
-        </div>
-        <p id="mp-hint" class="mp-hint"></p>
-        <div class="mp-retry-row">
-          <button id="btn-mp-retry" class="mp-btn mp-btn-orange hidden" type="button">⟳ TEKRAR DENE</button>
-          <button id="btn-mp-self-test" class="mp-btn mp-btn-ghost" type="button">🔍 BAĞLANTI TESTİ</button>
-        </div>
-        <div id="mp-diag" class="mp-diag hidden"></div>
-
-        <div class="mp-form-row">
-          <label for="mp-player-name">SÜRÜCÜ ADIN:</label>
-          <input id="mp-player-name" class="mp-input" type="text" maxlength="16" placeholder="Örn: DriftKingTR" />
-        </div>
-
-        <div class="mp-actions-grid">
-          <!-- 1. Hızlı Lobi -->
-          <div class="mp-action-box">
-            <h3>🌐 Hızlı Açık Lobi</h3>
-            <p>itch.io veya web üzerindeki açık <strong>GLOBAL1</strong> odasına tek tıkla bağlan.</p>
-            <button id="btn-mp-quick" class="mp-btn mp-btn-cyan" type="button">HIZLI LOBİYE GİR</button>
-          </div>
-
-          <!-- 2. Özel Oda Kur -->
-          <div class="mp-action-box">
-            <h3>🔑 Özel Oda Kur</h3>
-            <p>5 haneli özel oda kodu oluştur, arkadaşlarına gönder ve birlikte Tandem yap!</p>
-            <button id="btn-mp-host" class="mp-btn mp-btn-orange" type="button">YENİ ODA KUR (HOST)</button>
-          </div>
-
-          <!-- 3. Kod İle Katıl -->
-          <div class="mp-action-box">
-            <h3>🚀 Oda Kodu İle Katıl</h3>
-            <div class="mp-join-inline">
-              <input id="mp-room-input" class="mp-input code-input" type="text" maxlength="8" placeholder="KOD (Örn: DRF42)" />
-              <button id="btn-mp-join" class="mp-btn mp-btn-green" type="button">KATIL</button>
+          <div class="shop-header-right">
+            <div class="shop-wallet">
+              <small>CÜZDAN</small>
+              <strong id="shop-money">15.000 ₺</strong>
             </div>
-          </div>
-
-          <!-- 4. AI Tandem Drift Rakipleri -->
-          <div class="mp-action-box">
-            <h3>🤖 Tokyo Drift Tandem Botlar</h3>
-            <p>Piste <strong>Han (RX-7)</strong>, <strong>Brian (R34)</strong> ve <strong>Sean (Evo IX)</strong> botlarını ekle!</p>
-            <button id="btn-mp-bots" class="mp-btn mp-btn-gold" type="button">BOT RAKİPLERİ AÇ</button>
+            <button id="btn-close-shop" class="drive-cta-btn" type="button">KAPAT ↵</button>
           </div>
         </div>
 
-        <div class="mp-footer-row">
-          <small>💡 İpucu: Başka bir aracın 15m yakınında yanlayarak <strong>🔥 TANDEM DRİFT +2X BONUS</strong> kazanırsın!</small>
-          <button id="btn-mp-leave" class="mini-action-btn" type="button">Bağlantıyı Kes</button>
+        <!-- Promo kod kutusu -->
+        <div class="shop-code-box">
+          <div class="shop-code-text">
+            <h3>🎟️ İNDİRİM / PROMO KODU</h3>
+            <p>Kodunu gir, hesabına para ekle. Her kod yalnızca bir kez kullanılabilir.</p>
+          </div>
+          <div class="shop-code-form">
+            <input id="shop-code-input" class="shop-input" type="text" maxlength="16" placeholder="KODUNU YAZ (örn: HOT)" autocomplete="off" />
+            <button id="btn-redeem-code" class="shop-cta" type="button">KULLAN</button>
+          </div>
+          <p id="shop-code-msg" class="shop-code-msg"></p>
         </div>
+
+        <div id="shop-cars" class="shop-grid"></div>
       </div>
     </div>
 

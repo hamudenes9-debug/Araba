@@ -14,7 +14,7 @@ import { TrackCollider } from "./physics/TrackCollider.js";
 import { DriftPhysics } from "./physics/DriftPhysics.js";
 import { DriftVFX } from "./vfx/DriftVFX.js";
 import { SoundEngine } from "./audio/SoundEngine.js";
-import { MultiplayerManager } from "./network/MultiplayerManager.js";
+import { Wallet, STARTER_CAR_ID } from "./game/Economy.js";
 
 // --- Dayanıklı Varlık Yükleyici (gömülü + ağ + zaman aşımı) ---
 // Gömülü base64 gzip varlıkları çözmek için fflate'in gunzipSync'ini enjekte et.
@@ -136,32 +136,22 @@ const nitroFill = document.getElementById("nitro-fill");
 const minimapCanvas = document.getElementById("minimap-canvas");
 const minimapCtx = minimapCanvas.getContext("2d");
 
-// Multiplayer DOM
-const mpModal = document.getElementById("mp-modal");
-const btnMenuMp = document.getElementById("btn-menu-mp");
-const btnOpenMp = document.getElementById("btn-open-mp");
-const btnCloseMp = document.getElementById("btn-close-mp");
-const mpPillLabel = document.getElementById("mp-pill-label");
-const mpModalStatus = document.getElementById("mp-modal-status");
-const mpPlayerNameInput = document.getElementById("mp-player-name");
-const mpRoomInput = document.getElementById("mp-room-input");
-const btnMpQuick = document.getElementById("btn-mp-quick");
-const btnMpHost = document.getElementById("btn-mp-host");
-const btnMpJoin = document.getElementById("btn-mp-join");
-const btnMpBots = document.getElementById("btn-mp-bots");
-const btnMpLeave = document.getElementById("btn-mp-leave");
-const mpHudCard = document.getElementById("mp-hud-card");
-const mpHudRoom = document.getElementById("mp-hud-room");
-const btnCopyRoom = document.getElementById("btn-copy-room");
-const mpLeaderboardEl = document.getElementById("mp-leaderboard");
-const mpRoomCodeEl = document.getElementById("mp-room-code");
-const mpRoomRoleEl = document.getElementById("mp-room-role");
-const mpHintEl = document.getElementById("mp-hint");
-const btnMpRetry = document.getElementById("btn-mp-retry");
-const btnMpSelfTest = document.getElementById("btn-mp-self-test");
-const btnCopyCodeMain = document.getElementById("btn-copy-code-main");
-const btnShareLink = document.getElementById("btn-share-link");
-const mpDiagEl = document.getElementById("mp-diag");
+// Mağaza & ekonomi DOM
+const shopModal = document.getElementById("shop-modal");
+const btnOpenShop = document.getElementById("btn-open-shop");
+const btnOpenShop2 = document.getElementById("btn-open-shop-2");
+const btnCloseShop = document.getElementById("btn-close-shop");
+const shopMoneyEl = document.getElementById("shop-money");
+const shopCarsEl = document.getElementById("shop-cars");
+const shopCodeInput = document.getElementById("shop-code-input");
+const btnRedeemCode = document.getElementById("btn-redeem-code");
+const shopCodeMsg = document.getElementById("shop-code-msg");
+
+const btnPlayGame = document.getElementById("btn-play-game");
+const menuMoneyEl = document.getElementById("menu-money");
+const menuGarageCountEl = document.getElementById("menu-garage-count");
+const hudMoneyEl = document.getElementById("hud-money");
+const hudSessionEarnEl = document.getElementById("hud-session-earn");
 
 // --- Three.js Scene & Renderer ---
 // WebGL kurulamazsa script'in en başında çöküp yükleme ekranını sonsuza kadar
@@ -285,13 +275,17 @@ let trackMeta = null;
 let collider = null;
 let physics = null;
 let vfx = null;
-let mpManager = null;
+let wallet = null;
+let shopOpen = false;
+let sessionEarned = 0;      // bu oturumda kazanılan para
+let lastBankedScore = 0;    // physics.totalScore ile senkron için
+let moneySaveAccum = 0;
 const sound = new SoundEngine();
 
 let platformMode = "pc"; // "pc" | "mobile"
 let mainMenuOpen = true;
 let garageOpen = false;
-let mpModalOpen = false;
+
 let currentCarIdx = 0;
 
 let activeCarWrapper = new THREE.Group();
@@ -373,10 +367,15 @@ function startGameWithMode(mode) {
   sound.init();
   applyPlatformMode(mode);
   mainMenuOpen = false;
+  shopOpen = false;
+  shopModal?.classList.add("hidden");
   mainMenuEl.classList.add("hidden");
   document.body.classList.remove("menu-open");
   clearInputs();
   camInitialized = false;
+  // Menüden çıkarken ilerlemeyi garantiye al (sekme kapanırsa para kaybolmasın)
+  wallet?.save();
+  updateMoneyUI();
   showCallout(
     mode === "mobile"
       ? "📱 MOBİL MOD AKTİF — GAZLA VE YANLA!"
@@ -388,152 +387,197 @@ function startGameWithMode(mode) {
 function openMainMenu() {
   mainMenuOpen = true;
   garageOpen = false;
-  mpModalOpen = false;
+  shopOpen = false;
   garageModal.classList.add("hidden");
-  mpModal.classList.add("hidden");
+  shopModal?.classList.add("hidden");
   mainMenuEl.classList.remove("hidden");
   document.body.classList.add("menu-open");
   clearInputs();
+  updateMoneyUI();
 }
 
-function openMpModal() {
+function openShop() {
+  sound.init();
   garageOpen = false;
   garageModal.classList.add("hidden");
-  mpModalOpen = true;
-  mpModal.classList.remove("hidden");
-  if (mpManager && !mpPlayerNameInput.value) {
-    mpPlayerNameInput.value = mpManager.playerName;
-  }
+  shopOpen = true;
+  shopModal.classList.remove("hidden");
   clearInputs();
+  renderShop();
+  updateMoneyUI();
+  shopCodeMsg.textContent = "";
+  shopCodeMsg.className = "shop-code-msg";
 }
 
-function closeMpModal() {
-  mpModalOpen = false;
-  mpModal.classList.add("hidden");
+function closeShop() {
+  shopOpen = false;
+  shopModal.classList.add("hidden");
 }
 
-/**
- * Multiplayer durum çizimi.
- * ODA KODU her zaman gösterilir (kurulum sürerken bile) ve tek tıkla kopyalanır;
- * "yerel mod" ile "gerçek online" ayrımı renk + etiketle netleştirilir.
- */
-function handleMpStatusUpdate(info) {
-  if (mpModalStatus) {
-    mpModalStatus.textContent = info.statusText;
-    mpModalStatus.classList.toggle("local", info.phase === "local");
-    mpModalStatus.classList.toggle("live", info.phase === "hosting" || info.phase === "joined");
-    mpModalStatus.classList.toggle("err", info.phase === "failed");
+/** Para göstergelerini tek yerden günceller. */
+function updateMoneyUI() {
+  if (!wallet) return;
+  const money = wallet.money.toLocaleString("tr-TR") + " ₺";
+  if (menuMoneyEl) menuMoneyEl.textContent = money;
+  if (shopMoneyEl) shopMoneyEl.textContent = money;
+  if (hudMoneyEl) hudMoneyEl.textContent = money;
+  if (hudSessionEarnEl) {
+    const sign = sessionEarned >= 0 ? "+" : "";
+    hudSessionEarnEl.textContent = `${sign}${Math.round(sessionEarned).toLocaleString("tr-TR")} ₺`;
   }
-
-  if (mpRoomCodeEl) {
-    mpRoomCodeEl.textContent = info.roomCode || "—";
-  }
-  if (mpRoomRoleEl) {
-    const role = info.isHost ? "SEN HOST'SUN" : info.roomCode ? "MİSAFİR" : "ROL SEÇİLMEDİ";
-    const relay = info.relayOnline ? "🌍 ONLINE" : info.roomCode ? "📴 YEREL" : "";
-    mpRoomRoleEl.textContent = [role, relay].filter(Boolean).join(" • ");
-  }
-  if (mpHintEl) {
-    mpHintEl.textContent = info.hint || "";
-  }
-  if (btnMpRetry) {
-    const show = Boolean(info.roomCode) && (info.phase === "local" || info.phase === "failed");
-    btnMpRetry.classList.toggle("hidden", !show);
-  }
-  const activeAny = info.connected || info.botsEnabled || info.playerCount > 1;
-  btnOpenMp?.classList.toggle("online", activeAny);
-  if (mpPillLabel) {
-    mpPillLabel.textContent = info.roomCode
-      ? `🌐 ODA: ${info.roomCode} (${info.playerCount})`
-      : info.botsEnabled
-      ? `🤖 TANDEM (${info.playerCount})`
-      : "🌐 MULTIPLAYER";
-  }
-  if (btnMpBots) {
-    btnMpBots.textContent = info.botsEnabled ? "BOT RAKİPLERİ KAPAT" : "BOT RAKİPLERİ AÇ";
-  }
-  if (mpHudCard) {
-    mpHudCard.classList.toggle("hidden", !activeAny);
-  }
-  if (mpHudRoom) {
-    mpHudRoom.textContent = info.roomCode ? `🌐 ODA: ${info.roomCode}` : "🤖 TANDEM DRİFT";
-  }
-  if (btnCopyRoom) {
-    btnCopyRoom.style.display = info.roomCode ? "inline-block" : "none";
+  if (menuGarageCountEl) {
+    menuGarageCountEl.textContent = `${wallet.owned.size}/${CARS_CATALOG.length} ARAÇ`;
   }
 }
 
-/**
- * Bağlantı testi: "oda neden bulunamıyor?" sorusunu kullanıcıya ölçümle yanıtlar.
- * WebRTC desteği, sinyal sunucusuna erişim, ICE/TURN listesi ve HTTPS durumunu
- * tek tek dener. Hiçbir şeyi kalıcı değiştirmez.
- */
-async function runMpSelfTest() {
-  if (!mpDiagEl) return;
-  mpDiagEl.classList.remove("hidden");
-  mpDiagEl.textContent = "Test ediliyor...";
-  const lines = [];
-  const mark = (ok, text) => lines.push(`${ok ? '<span class="ok">✅</span>' : '<span class="bad">❌</span>'} ${text}`);
-  const warn = (text) => lines.push(`<span class="ok">⚠️</span> ${text}`);
-
-  // 1) Güvenli bağlam (WebRTC için şart)
-  const secure = window.isSecureContext || location.protocol === "https:" || location.hostname === "localhost";
-  mark(secure, secure ? "Güvenli bağlam (HTTPS/file) — WebRTC kullanılabilir" : "HTTPS yok — tarayıcı WebRTC'yi engeller (dosyayı https üzerinden aç)");
-
-  // 2) WebRTC API
-  const rtc = typeof window.RTCPeerConnection === "function";
-  mark(rtc, rtc ? "WebRTC (RTCPeerConnection) destekleniyor" : "WebRTC desteklenmiyor — bu tarayıcıda online oda çalışmaz");
-
-  // 3) ICE / TURN yapılandırması
-  const ice = mpManager?.iceServers?.iceServers || [];
-  const hasTurn = ice.some((s) => JSON.stringify(s.urls).includes("turn:"));
-  const hasStun = ice.some((s) => JSON.stringify(s.urls).includes("stun:"));
-  mark(hasStun, hasStun ? "STUN sunucuları yapılandırıldı" : "STUN yok");
-  mark(hasTurn, hasTurn ? "TURN rölesi yapılandırıldı (SIM/NAT arkası için kritik)" : "TURN yok — mobil/ev ağlarında bağlantı kurulamaz");
-
-  // 4) Sinyal sunucusuna erişim (PeerJS bulut)
-  let relayOk = false;
-  try {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 6000);
-    await fetch("https://0.peerjs.com/", { mode: "no-cors", signal: ctrl.signal, cache: "no-store" });
-    clearTimeout(t);
-    relayOk = true;
-  } catch (err) {
-    relayOk = false;
+/** Para biriktirme: drift puanı → ₺ (puan kadar para). */
+function bankDriftMoney(dt) {
+  if (!physics || !wallet) return;
+  if (physics.totalScore > lastBankedScore) {
+    const gained = physics.totalScore - lastBankedScore;
+    lastBankedScore = physics.totalScore;
+    wallet.money += Math.round(gained);
+    sessionEarned += gained;
+    updateMoneyUI();
+    // Diske yazmayı seyrekleştir (her karede yazmak mobilde takılma yapar)
+    moneySaveAccum += gained;
+    if (moneySaveAccum >= 5000) {
+      moneySaveAccum = 0;
+      wallet.save();
+    }
+  } else if (physics.totalScore < lastBankedScore) {
+    // Araç değişimi / respawn sonrası puan sıfırlanabilir
+    lastBankedScore = physics.totalScore;
   }
-  mark(relayOk, relayOk ? "Sinyal sunucusu (0.peerjs.com) erişilebilir" : "Sinyal sunucusuna ulaşılamadı — oda kodu paylaşılamaz (güvenlik duvarı/VPN?)");
+}
 
-  // 5) Aktif oda durumu
-  const st = mpManager?.getStatus?.() || {};
-  mark(Boolean(st.phase === "hosting" || st.phase === "joined"), `Oda durumu: ${st.statusText || "kapalı"}`);
-  if (st.roomCode) lines.push(`<span class="ok">🔑</span> Oda kodu: <strong>${st.roomCode}</strong>`);
+// --- Mağaza ---
+function renderShop() {
+  if (!shopCarsEl || !wallet) return;
+  shopCarsEl.innerHTML = "";
+  const sorted = [...CARS_CATALOG].sort((a, b) => (a.price ?? 0) - (b.price ?? 0));
 
-  // 6) Aynı tarayıcıda sekmeler arası kanal
-  const bcOk = typeof BroadcastChannel !== "undefined";
-  mark(bcOk, bcOk ? "Sekmeler arası kanal (BroadcastChannel) hazır" : "BroadcastChannel yok — yerel sekme testi çalışmaz");
+  for (const car of sorted) {
+    const owned = wallet.owns(car.id);
+    const active = wallet.activeCarId === car.id;
+    const price = car.price ?? 0;
+    const affordable = wallet.canAfford(price);
 
-  // 7) Botlar her zaman çalışır
-  lines.push('<span class="ok">🤖</span> AI tandem botları her durumda çalışır.');
+    const card = document.createElement("div");
+    card.className = `shop-car${owned ? " owned" : ""}${active ? " active" : ""}`;
+    card.innerHTML = `
+      <div class="shop-car-top">
+        <span class="shop-tier">${car.tier || "🏎️"}</span>
+        ${owned ? '<span class="shop-badge-owned">✓ GARAJINDA</span>' : ""}
+      </div>
+      <h3>${car.name}</h3>
+      <div class="shop-sub">${car.subtitle || ""}</div>
+      <div class="shop-specs">
+        <span>⚡ ${car.stats?.power ?? "-"}</span>
+        <span>🏁 ${car.stats?.topSpeedLabel ?? "-"}</span>
+      </div>
+      <div class="shop-price-row">
+        <span class="shop-price${price === 0 ? " free" : ""}">${
+          price === 0 ? "HEDİYE" : price.toLocaleString("tr-TR") + " ₺"
+        }</span>
+        ${
+          owned
+            ? active
+              ? '<button class="shop-buy select" type="button" disabled>SÜRÜLÜYOR</button>'
+              : '<button class="shop-buy select" type="button" data-select="1">SEÇ</button>'
+            : `<button class="shop-buy${affordable ? "" : " insufficient"}" type="button" data-buy="1">${
+                affordable ? "SATIN AL" : "PARA YETMİYOR"
+              }</button>`
+        }
+      </div>
+    `;
 
-  const verdict = relayOk && rtc && secure && hasTurn
-    ? "SONUÇ: Online oda kullanılabilir. Kodu arkadaşına gönder."
-    : "SONUÇ: Online oda şu an sınırlı. Aynı ağdaysanız çalışabilir; değilseniz yerel mod/botlar devrede.";
-  mpDiagEl.innerHTML = `${lines.join("\n")}\n\n<strong>${verdict}</strong>`;
+    const buyBtn = card.querySelector("[data-buy]");
+    if (buyBtn) {
+      buyBtn.addEventListener("click", async () => {
+        const res = wallet.buy(car.id, price);
+        if (!res.ok) {
+          if (res.reason === "Yetersiz para") {
+            const need = (res.missing || 0).toLocaleString("tr-TR");
+            flashCodeMsg(`❌ ${car.name} için ${need} ₺ daha lazım. Drift atarak kazanabilirsin!`, false);
+          } else {
+            flashCodeMsg(`❌ ${res.reason}`, false);
+          }
+          return;
+        }
+        flashCodeMsg(`✅ ${car.name} satın alındı! İyi driftler.`, true);
+        await selectCarByIndex(CARS_CATALOG.findIndex((c) => c.id === car.id));
+        renderShop();
+        updateMoneyUI();
+      });
+    }
+
+    const selectBtn = card.querySelector("[data-select]");
+    if (selectBtn) {
+      selectBtn.addEventListener("click", async () => {
+        wallet.selectCar(car.id);
+        await selectCarByIndex(CARS_CATALOG.findIndex((c) => c.id === car.id));
+        renderShop();
+        updateMoneyUI();
+        flashCodeMsg(`✅ ${car.name} seçildi. Piste çıkabilirsin!`, true);
+      });
+    }
+
+    shopCarsEl.appendChild(card);
+  }
+}
+
+let codeMsgTimer = null;
+function flashCodeMsg(text, ok) {
+  if (!shopCodeMsg) return;
+  shopCodeMsg.textContent = text;
+  shopCodeMsg.className = `shop-code-msg ${ok ? "ok" : "err"}`;
+  clearTimeout(codeMsgTimer);
+  codeMsgTimer = setTimeout(() => {
+    shopCodeMsg.textContent = "";
+    shopCodeMsg.className = "shop-code-msg";
+  }, 5200);
+}
+
+function redeemShopCode() {
+  if (!wallet) return;
+  const raw = shopCodeInput?.value || "";
+  const res = wallet.redeemCode(raw);
+  if (!res.ok) {
+    flashCodeMsg(`❌ ${res.reason}`, false);
+    return;
+  }
+  flashCodeMsg(
+    `🎉 ${res.money.toLocaleString("tr-TR")} ₺ hesabına eklendi! (${res.label})`,
+    true
+  );
+  if (shopCodeInput) shopCodeInput.value = "";
+  updateMoneyUI();
+  renderShop();
+  showCallout(`🎉 KOD KULLANILDI: +${res.money.toLocaleString("tr-TR")} ₺`, "#22c55e");
 }
 
 // --- Garage UI ---
 function buildGarageUI() {
   garageCardsEl.innerHTML = "";
   CARS_CATALOG.forEach((car, idx) => {
+    const owned = wallet ? wallet.owns(car.id) : true;
+    const price = car.price ?? 0;
     const card = document.createElement("div");
-    card.className = `car-card ${idx === currentCarIdx ? "selected" : ""}`;
+    card.className = `car-card ${idx === currentCarIdx ? "selected" : ""}${owned ? "" : " locked"}`;
     card.style.setProperty("--card-accent", car.accent);
     card.innerHTML = `
       <div class="car-card-top">
         <span class="car-badge" style="background:${car.accent}33;border:1px solid ${car.accent}88;color:#fff">${car.badge}</span>
         <span class="car-key-num pc-only-inline"><kbd>${car.keyNum}</kbd></span>
       </div>
+      ${
+        owned
+          ? ""
+          : `<div class="car-lock" style="color:#fbbf24">🔒 ${
+              price === 0 ? "HEDİYE" : price.toLocaleString("tr-TR") + " ₺"
+            } — MAĞAZADAN AL</div>`
+      }
       <h3>${car.name}</h3>
       <div class="car-subtitle">${car.subtitle}</div>
       <p class="car-desc">${car.description}</p>
@@ -790,9 +834,29 @@ async function loadCarModel(carItem) {
   return model;
 }
 
-async function selectCarByIndex(idx) {
-  currentCarIdx = ((idx % CARS_CATALOG.length) + CARS_CATALOG.length) % CARS_CATALOG.length;
+/**
+ * Aracı seçer. Sahip olunmayan araç seçilmek istendiğinde satın alma
+ * yönlendirmesi yapar (oyun asla "kilitli araçla" devam etmez).
+ */
+async function selectCarByIndex(idx, { silent = false } = {}) {
+  const nextIdx = ((idx % CARS_CATALOG.length) + CARS_CATALOG.length) % CARS_CATALOG.length;
+  const nextCar = CARS_CATALOG[nextIdx];
+
+  if (wallet && !wallet.owns(nextCar.id)) {
+    if (!silent) {
+      const price = (nextCar.price ?? 0).toLocaleString("tr-TR");
+      showCallout(`🔒 ${nextCar.name} KİLİTLİ — MAĞAZA: ${price} ₺`, "#fbbf24");
+      openShop();
+    }
+    return false;
+  }
+
+  currentCarIdx = nextIdx;
   const carItem = CARS_CATALOG[currentCarIdx];
+  if (wallet) {
+    wallet.selectCar(carItem.id);
+    updateMoneyUI();
+  }
   hudCarName.textContent = carItem.name;
   menuCarNameEl.textContent = carItem.name;
   updateGarageHighlight();
@@ -816,9 +880,20 @@ async function selectCarByIndex(idx) {
     spinRR: model.getObjectByName("Spin_RR"),
   };
 
-  if (!mainMenuOpen) {
+  if (!mainMenuOpen && !silent) {
     showCallout(`ARAÇ SEÇİLDİ: ${carItem.name.toUpperCase()}`, carItem.accent);
   }
+  return true;
+}
+
+/** Menüdeki "Değiştir (E)" — yalnızca sahip olunan araçlar arasında döner. */
+function cycleOwnedCar(direction = 1) {
+  if (!wallet) return;
+  const ownedIdx = CARS_CATALOG.map((c, i) => (wallet.owns(c.id) ? i : -1)).filter((i) => i >= 0);
+  if (!ownedIdx.length) return;
+  const pos = ownedIdx.indexOf(currentCarIdx);
+  const nextPos = (pos + direction + ownedIdx.length) % ownedIdx.length;
+  selectCarByIndex(ownedIdx[nextPos]);
 }
 
 /**
@@ -892,16 +967,6 @@ function drawMinimap() {
   minimapCtx.arc(toMapX(trackMeta.spawn.x), toMapY(trackMeta.spawn.z), 3.5, 0, Math.PI * 2);
   minimapCtx.fill();
 
-  // Draw online players & Tandem bots on minimap
-  if (mpManager) {
-    for (const r of mpManager.remotes.values()) {
-      minimapCtx.fillStyle = r.isBot ? "#fbbf24" : "#a855f7";
-      minimapCtx.beginPath();
-      minimapCtx.arc(toMapX(r.curX), toMapY(r.curZ), 3.8, 0, Math.PI * 2);
-      minimapCtx.fill();
-    }
-  }
-
   const px = toMapX(physics.x);
   const py = toMapY(physics.z);
   const ang = Math.atan2(Math.cos(physics.heading), Math.sin(physics.heading));
@@ -937,7 +1002,7 @@ function setupControls() {
 
   btnMenuCycleCar.addEventListener("click", () => {
     sound.init();
-    selectCarByIndex(currentCarIdx + 1);
+    cycleOwnedCar(1);
   });
 
   menuSpawnSelect.addEventListener("change", () => {
@@ -948,117 +1013,35 @@ function setupControls() {
 
   btnOpenMenu.addEventListener("click", () => openMainMenu());
 
-  // Multiplayer UI buttons
-  btnMenuMp?.addEventListener("click", () => {
+  // Mağaza & ana menü butonları
+  btnOpenShop?.addEventListener("click", () => {
     sound.init();
-    openMpModal();
+    if (shopOpen) closeShop();
+    else openShop();
   });
-  btnOpenMp?.addEventListener("click", () => {
+  btnOpenShop2?.addEventListener("click", () => openShop());
+  btnCloseShop?.addEventListener("click", () => closeShop());
+  btnPlayGame?.addEventListener("click", () => {
     sound.init();
-    if (mpModalOpen) closeMpModal();
-    else openMpModal();
-  });
-  btnCloseMp?.addEventListener("click", () => closeMpModal());
-
-  btnMpQuick?.addEventListener("click", () => {
-    mpManager?.quickJoinPublic(mpPlayerNameInput.value);
-    if (mainMenuOpen) startGameWithMode(platformMode);
-    closeMpModal();
-  });
-  btnMpHost?.addEventListener("click", () => {
-    mpManager?.hostRoom(mpPlayerNameInput.value);
-    if (mainMenuOpen) startGameWithMode(platformMode);
-    closeMpModal();
-  });
-  btnMpJoin?.addEventListener("click", () => {
-    if (!mpRoomInput.value.trim()) {
-      mpRoomInput.focus();
-      return;
-    }
-    mpManager?.joinRoom(mpRoomInput.value, mpPlayerNameInput.value);
-    if (mainMenuOpen) startGameWithMode(platformMode);
-    closeMpModal();
-  });
-  btnMpBots?.addEventListener("click", () => {
-    if (mpManager) mpManager.setBotsEnabled(!mpManager.botsEnabled);
-    if (mainMenuOpen) startGameWithMode(platformMode);
-    closeMpModal();
-  });
-  btnMpLeave?.addEventListener("click", () => {
-    mpManager?.disconnect();
-    mpManager?.setBotsEnabled(false);
-  });
-  const copyRoomCode = async () => {
-    const code = mpManager?.roomCode;
-    if (!code) {
-      showCallout("ÖNCE ODA KUR YA DA KODLA KATIL", "#fbbf24");
-      return;
-    }
-    let copied = false;
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(code);
-        copied = true;
-      }
-    } catch {}
-    if (!copied) {
-      // Pano izni yoksa (bazı iframe/itch.io durumları) manuel kopyalama
-      const ta = document.createElement("textarea");
-      ta.value = code;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      try { copied = document.execCommand("copy"); } catch {}
-      document.body.removeChild(ta);
-    }
-    showCallout(
-      copied ? `📋 ODA KODU KOPYALANDI: ${code}` : `ODA KODU: ${code}`,
-      "#00e5ff"
-    );
-  };
-  btnCopyRoom?.addEventListener("click", copyRoomCode);
-  btnCopyCodeMain?.addEventListener("click", copyRoomCode);
-
-  btnShareLink?.addEventListener("click", async () => {
-    const code = mpManager?.roomCode;
-    if (!code) {
-      showCallout("ÖNCE ODA KUR — SONRA DAVET LİNKİ PAYLAŞ", "#fbbf24");
-      return;
-    }
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.set("room", code);
-      url.searchParams.delete("safe");
-      const link = url.toString();
-      if (navigator.share) {
-        await navigator.share({ title: "HOT DRİFT", text: `Oda kodum: ${code}`, url: link });
-        return;
-      }
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(link);
-        showCallout("🔗 DAVET LİNKİ KOPYALANDI", "#00e5ff");
-        return;
-      }
-      window.prompt("Davet linkini kopyala:", link);
-    } catch {
-      showCallout("LİNK PAYLAŞILAMADI — KODU KOPYALA", "#fbbf24");
-    }
+    startGameWithMode(platformMode);
   });
 
-  btnMpRetry?.addEventListener("click", () => {
-    sound.init();
-    const ok = mpManager?.retry();
-    showCallout(ok ? "🔄 ODA TEKRAR DENENİYOR..." : "ÖNCE ODA KUR YA DA KODLA KATIL", "#fbbf24");
+  btnRedeemCode?.addEventListener("click", () => redeemShopCode());
+  shopCodeInput?.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      redeemShopCode();
+    }
   });
-
-  btnMpSelfTest?.addEventListener("click", () => runMpSelfTest());
+  shopCodeInput?.addEventListener("input", () => {
+    shopCodeInput.value = shopCodeInput.value.toUpperCase();
+  });
 
   window.addEventListener("keydown", (ev) => {
     if (ev.target && (ev.target.tagName === "INPUT" || ev.target.tagName === "SELECT")) {
       if (ev.code === "Escape") {
         ev.target.blur();
-        closeMpModal();
+        closeShop();
       }
       return;
     }
@@ -1066,28 +1049,28 @@ function setupControls() {
     sound.init();
     const code = ev.code;
 
-    if (mpModalOpen) {
-      if (code === "Escape" || code === "KeyP") closeMpModal();
+    if (shopOpen) {
+      if (code === "Escape" || code === "KeyM") closeShop();
       return;
     }
 
-    // On Main Menu: E cycles preview car, P opens Multiplayer, Enter starts PC mode
+    // Ana menüde: E araç değiştirir, M mağaza, Enter PC modunda başlatır
     if (mainMenuOpen) {
       if (code === "KeyE" && !ev.repeat) {
         ev.preventDefault();
-        selectCarByIndex(currentCarIdx + 1);
-      } else if (code === "KeyP" && !ev.repeat) {
-        openMpModal();
+        cycleOwnedCar(1);
+      } else if (code === "KeyM" && !ev.repeat) {
+        openShop();
       } else if (code === "Enter" && !ev.repeat) {
         startGameWithMode("pc");
       }
       return;
     }
 
-    // [P] KEY: Open Multiplayer Lobby!
-    if (code === "KeyP" && !ev.repeat) {
+    // [M] TUŞU: Mağaza
+    if (code === "KeyM" && !ev.repeat) {
       ev.preventDefault();
-      openMpModal();
+      openShop();
       return;
     }
 
@@ -1097,7 +1080,7 @@ function setupControls() {
       if (!garageOpen) {
         openGarage();
       } else {
-        selectCarByIndex(currentCarIdx + 1);
+        cycleOwnedCar(1);
       }
       return;
     }
@@ -1114,8 +1097,8 @@ function setupControls() {
     if (code === "Digit0" && !ev.repeat) { selectCarByIndex(9); return; }
 
     if (garageOpen) {
-      if (code === "ArrowRight" || code === "KeyD") { selectCarByIndex(currentCarIdx + 1); return; }
-      if (code === "ArrowLeft" || code === "KeyA") { selectCarByIndex(currentCarIdx - 1); return; }
+      if (code === "ArrowRight" || code === "KeyD") { cycleOwnedCar(1); return; }
+      if (code === "ArrowLeft" || code === "KeyA") { cycleOwnedCar(-1); return; }
       if (code === "Enter" || code === "Escape") { closeGarage(); return; }
       if (code === "KeyW" || code === "ArrowUp") {
         closeGarage();
@@ -1143,7 +1126,7 @@ function setupControls() {
     if (code === "KeyQ" && !ev.repeat) toggleDriftAssist();
     if (code === "KeyC" && !ev.repeat) cycleCameraMode();
     if (code === "KeyR" && !ev.repeat) respawnOnRoad();
-    if (code === "KeyM" && !ev.repeat) toggleMute();
+    if (code === "KeyV" && !ev.repeat) toggleMute();
   });
 
   window.addEventListener("keyup", (ev) => {
@@ -1485,15 +1468,6 @@ async function bootApplication({ safeMode = false } = {}) {
     collider = new TrackCollider(physBuf, trackMeta);
     physics = new DriftPhysics(collider, trackMeta.spawn);
     vfx = new DriftVFX(scene);
-    mpManager = new MultiplayerManager({
-      scene,
-      collider,
-      trackMeta,
-      loadCarModelById: loadCarModel,
-      onStatusChange: handleMpStatusUpdate,
-      onCallout: showCallout,
-    });
-
     // 3) Pist 3D modeli
     setLoading(0.48, "Cougar Circuit 3D Drift Pisti açılıyor...");
     await yieldToPaint();
@@ -1517,15 +1491,31 @@ async function bootApplication({ safeMode = false } = {}) {
       scene.add(buildFallbackTrackScene());
     }
 
-    // 4) Vitrin aracı (ana menü için gerekli tek araç)
-    setLoading(0.8, "Nissan Skyline GT-R R34 sahneye alınıyor...");
+    // 4) Vitrin aracı (ana menü için gerekli tek araç) — sahip olunan araç yüklenir
+    wallet = new Wallet({
+      allCarIds: CARS_CATALOG.map((c) => c.id),
+      freeCarIds: [STARTER_CAR_ID],
+    });
+    wallet.onChange(() => {
+      updateMoneyUI();
+      buildGarageUI();
+    });
+    const startIdx = Math.max(0, CARS_CATALOG.findIndex((c) => c.id === wallet.activeCarId));
+    setLoading(
+      0.8,
+      `${CARS_CATALOG[startIdx].name} sahneye alınıyor...`
+    );
     await yieldToPaint();
     buildGarageUI();
+    updateMoneyUI();
     try {
-      await selectCarByIndex(0);
+      await selectCarByIndex(startIdx, { silent: true });
+      if (wallet.activeCarId !== CARS_CATALOG[currentCarIdx].id) {
+        wallet.selectCar(CARS_CATALOG[currentCarIdx].id);
+      }
     } catch (carErr) {
       console.error("[HOT DRİFT] Vitrin aracı yüklenemedi, yedek gövde.", carErr);
-      const fallback = prepareCarModel(buildFallbackCarModel(CARS_CATALOG[0]));
+      const fallback = prepareCarModel(buildFallbackCarModel(CARS_CATALOG[startIdx]));
       activeCarBodyTilt.add(fallback);
       wheelRig = {
         steerFL: fallback.getObjectByName("Steer_FL"),
@@ -1555,14 +1545,16 @@ async function bootApplication({ safeMode = false } = {}) {
 
     window.__HOT_DRIFT__ = {
       physics,
-      mpManager,
+      wallet,
+      catalog: CARS_CATALOG,
       selectCarByIndex,
       startGameWithMode,
       openMainMenu,
       openGarage,
       closeGarage,
-      openMpModal,
-      closeMpModal,
+      openShop,
+      closeShop,
+      redeemCode: redeemShopCode,
       getPlatformMode: () => platformMode,
       getCurrentCar: () => CARS_CATALOG[currentCarIdx],
       getLoadState: () => ({ ...loadState, loadingProgress }),
@@ -1573,12 +1565,12 @@ async function bootApplication({ safeMode = false } = {}) {
     startRenderLoop();
     preloadRemainingCarsSequentially();
 
-    // Davet bağlantısıyla geldiyse: kodu doldur, lobiyi aç, tek dokunuşla katıl
-    if (inviteRoomCode && mpRoomInput) {
-      mpRoomInput.value = inviteRoomCode;
-      openMpModal();
-      if (mpModalStatus) mpModalStatus.textContent = `Davet: ${inviteRoomCode} odasına katılmak için KATIL'a bas.`;
-      if (mpHintEl) mpHintEl.textContent = "Davet bağlantısıyla geldin. KATIL'a basarak odaya gir.";
+    // Hediye/kod bağlantısıyla geldiyse mağazayı koda odaklı aç
+    if (prefilledCode && shopCodeInput) {
+      shopCodeInput.value = prefilledCode;
+      openShop();
+      shopCodeInput.focus();
+      flashCodeMsg(`Kod hazır: ${prefilledCode} — KULLAN'a bas.`, true);
     }
   } catch (err) {
     console.error("HOT DRİFT init error:", err);
@@ -1621,13 +1613,13 @@ function startRenderLoop() {
     updateLoadingClock();
     if (!loadState.assetsReady) return; // menü açılmadan sahne çizilmez
 
-    const anyOverlayPause = mainMenuOpen || garageOpen || mpModalOpen;
+    const anyOverlayPause = mainMenuOpen || garageOpen || shopOpen;
     if (!anyOverlayPause) {
       physics.update(dt, input);
     }
 
     const curCar = CARS_CATALOG[currentCarIdx];
-    mpManager?.update(dt, physics, curCar, carPaintMap[curCar.id] || "");
+    bankDriftMoney(dt);
 
     updateCarTransformAndCamera(dt);
 
@@ -1648,18 +1640,6 @@ function startRenderLoop() {
 
     minimapTick++;
     if (minimapTick % 2 === 0) drawMinimap();
-    if (minimapTick % 12 === 0 && mpLeaderboardEl && !mpHudCard.classList.contains("hidden")) {
-      const rows = mpManager.getLeaderboard(physics).slice(0, 6);
-      mpLeaderboardEl.innerHTML = rows
-        .map(
-          (r, idx) =>
-            `<div class="mp-lb-row ${r.isMe ? "me" : ""}">
-              <span>#${idx + 1} ${r.drifting ? "🔥 " : ""}${r.name}</span>
-              <strong>${r.score.toLocaleString("tr-TR")}</strong>
-            </div>`
-        )
-        .join("");
-    }
 
     renderer.render(scene, camera);
   }
@@ -1671,20 +1651,19 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) updateLoadingClock();
 });
 
-// URL parametreleri: ?safe=1 (sağlam mod), ?room=KOD (davet bağlantısı)
+// Sekme kapanırken/arka plana atılırken son parayı diske yaz (kayıp olmasın)
+window.addEventListener("pagehide", () => wallet?.save());
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) wallet?.save();
+});
+
+// URL parametreleri: ?safe=1 (sağlam mod), ?code=HOT (mağaza kodu ön dolumu)
 const bootUrl = new URL(window.location.href);
 if (bootUrl.searchParams.get("safe") === "1") {
   safeGraphicMode = true;
   loadState.safeMode = true;
 }
-/**
- * Davet bağlantısı: oyun açılınca odaya otomatik katılmayı DENER.
- * Sadece kod doldurulur, kullanıcı onaylar — böylece yanlış odaya zorla sokmaz.
- */
-const inviteRoomCode = (bootUrl.searchParams.get("room") || "")
-  .trim()
-  .toUpperCase()
-  .replace(/[^A-Z0-9]/g, "")
-  .slice(0, 8);
+/** ?code=HOT → mağazadaki kod alanını önceden doldur (paylaşılabilir hediye linki). */
+const prefilledCode = (bootUrl.searchParams.get("code") || "").trim().toUpperCase().slice(0, 16);
 
 bootApplication({ safeMode: loadState.safeMode });

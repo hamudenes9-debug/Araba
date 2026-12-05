@@ -638,7 +638,7 @@ kbd {
   transition: transform 0.15s ease, opacity 0.2s ease;
 }
 
-/* Üst Sağ Skor & Multiplayer Sıralama */
+/* Üst Sağ Skor & Cüzdan */
 #hud-top-right-wrap {
   position: fixed;
   top: 14px;
@@ -659,238 +659,6 @@ kbd {
   background: var(--bg-glass);
   backdrop-filter: blur(12px);
   border: 1px solid var(--border-subtle);
-}
-
-.mp-hud-card {
-  width: 242px;
-  padding: 9px 12px;
-  border-radius: 13px;
-  background: var(--bg-glass);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(0, 229, 255, 0.45);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-}
-
-.mp-hud-card.hidden {
-  display: none;
-}
-
-.mp-hud-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 11px;
-  font-weight: 900;
-  color: #00e5ff;
-  margin-bottom: 6px;
-}
-
-.mp-copy-btn {
-  padding: 2px 7px;
-  border-radius: 6px;
-  border: 1px solid rgba(0, 229, 255, 0.45);
-  background: rgba(0, 229, 255, 0.14);
-  color: #e0f2fe;
-  font-size: 9.5px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.mp-leaderboard {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.mp-lb-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 11px;
-  padding: 3px 6px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.mp-lb-row.me {
-  background: rgba(0, 229, 255, 0.16);
-  border: 1px solid rgba(0, 229, 255, 0.35);
-  font-weight: 800;
-}
-
-.mp-highlight-btn {
-  padding: 8px 15px;
-  border-radius: 10px;
-  border: 1.5px solid #00e5ff;
-  background: linear-gradient(135deg, rgba(2, 132, 199, 0.45), rgba(0, 229, 255, 0.28));
-  color: #fff;
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  box-shadow: 0 0 18px rgba(0, 229, 255, 0.25);
-}
-
-.mp-pill {
-  border-color: rgba(0, 229, 255, 0.55) !important;
-  color: #7dd3fc !important;
-}
-
-.mp-pill.online {
-  background: rgba(8, 145, 178, 0.52) !important;
-  color: #fff !important;
-}
-
-/* Multiplayer Modal */
-.mp-modal-card {
-  width: min(860px, 95vw);
-  max-height: 90vh;
-  overflow-y: auto;
-  margin: auto;
-  padding: 22px 24px;
-  border-radius: 22px;
-  background: var(--bg-glass-heavy);
-  border: 1px solid rgba(0, 229, 255, 0.35);
-  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.8);
-}
-
-.mp-status-banner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: rgba(0, 229, 255, 0.1);
-  border: 1px solid rgba(0, 229, 255, 0.3);
-  font-size: 13px;
-  margin-bottom: 14px;
-}
-
-.mp-status-banner span {
-  font-size: 11px;
-  font-weight: 900;
-  color: var(--text-dim);
-}
-
-.mp-status-banner strong {
-  color: #38bdf8;
-}
-
-.mp-form-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 14px;
-  flex-wrap: wrap;
-}
-
-.mp-form-row label {
-  font-size: 12px;
-  font-weight: 900;
-  color: #cbd5e1;
-}
-
-.mp-input {
-  padding: 9px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  background: rgba(15, 23, 42, 0.9);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 800;
-  outline: none;
-  user-select: text;
-  -webkit-user-select: text;
-}
-
-.mp-input:focus {
-  border-color: #00e5ff;
-}
-
-.code-input {
-  width: 155px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-.mp-actions-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-}
-
-.mp-action-box {
-  padding: 14px 16px;
-  border-radius: 15px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.mp-action-box h3 {
-  font-size: 15px;
-  font-weight: 900;
-}
-
-.mp-action-box p {
-  font-size: 12px;
-  color: #cbd5e1;
-  flex: 1;
-}
-
-.mp-join-inline {
-  display: flex;
-  gap: 8px;
-  margin-top: auto;
-}
-
-.mp-btn {
-  padding: 10px 14px;
-  border-radius: 10px;
-  border: none;
-  font-size: 12.5px;
-  font-weight: 900;
-  cursor: pointer;
-  color: #fff;
-}
-
-.mp-btn-cyan {
-  background: linear-gradient(135deg, #0284c7, #00e5ff);
-  color: #041322;
-}
-
-.mp-btn-orange {
-  background: linear-gradient(135deg, #ff2a54, #ff7a00);
-}
-
-.mp-btn-green {
-  background: linear-gradient(135deg, #16a34a, #22c55e);
-  flex: 1;
-}
-
-.mp-btn-gold {
-  background: linear-gradient(135deg, #d97706, #fbbf24);
-  color: #1c1002;
-}
-
-.mp-footer-row {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  color: var(--text-dim);
-}
-
-@media (max-width: 720px) {
-  .mp-actions-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 .score-block {
@@ -1451,121 +1219,457 @@ body.mode-mobile #hud-bottom-right {
 }
 
 
-/* === MULTIPLAYER ODA PANELİ (oda kodu her zaman görünür) === */
-.mp-room-panel {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  padding: 16px 18px;
-  margin-bottom: 14px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, rgba(255, 122, 0, 0.16), rgba(0, 229, 255, 0.1));
-  border: 1px solid rgba(255, 122, 0, 0.4);
+/* Genel gizleme yardımcısı (butonlar için) */
+
+
+
+/* ============================================================
+   ANA MENÜ ANA BUTONLARI (ARABA OYNA · MAĞAZA)
+   ============================================================ */
+.menu-main-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 18px 0 14px;
 }
 
-.mp-room-code-block {
+.menu-big-btn {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.menu-big-btn:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+}
+
+.menu-big-btn:active {
+  transform: scale(0.99);
+}
+
+.play-btn {
+  background: linear-gradient(135deg, #ff2a54, #ff7a00 65%, #ffb800);
+  box-shadow: 0 12px 34px rgba(255, 90, 0, 0.42);
+  color: #fff;
+}
+
+.shop-btn {
+  background: linear-gradient(135deg, #0ea5e9, #2563eb 70%, #4f46e5);
+  box-shadow: 0 12px 34px rgba(37, 99, 235, 0.42);
+  color: #fff;
+}
+
+.mbb-icon {
+  font-size: 30px;
+  line-height: 1;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.4));
+}
+
+.mbb-text {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 180px;
 }
 
-.mp-room-label {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  color: #fed7aa;
-}
-
-#mp-room-code {
-  font-size: 30px;
+.mbb-text strong {
+  font-size: 19px;
   font-weight: 900;
-  letter-spacing: 0.18em;
-  color: #fff;
-  text-shadow: 0 0 18px rgba(255, 160, 0, 0.75);
+  letter-spacing: 0.06em;
+}
+
+.mbb-text small {
+  font-size: 11.5px;
+  font-weight: 700;
+  opacity: 0.88;
+}
+
+/* Cüzdan çubuğu (menü) */
+.wallet-bar {
+  gap: 10px;
+}
+
+#menu-money {
+  font-size: 17px;
+  font-weight: 900;
+  color: #4ade80;
   font-variant-numeric: tabular-nums;
 }
 
-#mp-room-role {
-  font-size: 11.5px;
+.garage-count {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+}
+
+/* HUD cüzdan kartı */
+.wallet-card {
+  margin-top: 10px;
+  padding: 10px 13px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.16), rgba(15, 23, 42, 0.85));
+  border: 1px solid rgba(74, 222, 128, 0.34);
+}
+
+.wallet-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wallet-label {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #86efac;
+}
+
+#hud-money {
+  font-size: 18px;
+  font-weight: 900;
+  color: #4ade80;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 14px rgba(74, 222, 128, 0.5);
+}
+
+.wallet-sub {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 10px;
   font-weight: 700;
   color: #94a3b8;
 }
 
-.mp-copy-btn {
-  min-width: 160px;
-  margin: 0;
+#hud-session-earn {
+  color: #fbbf24;
 }
 
-.mp-hint {
-  margin: 0 0 12px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: rgba(148, 163, 184, 0.12);
-  border-left: 3px solid #fbbf24;
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1.5;
-  color: #e2e8f0;
+.shop-pill {
+  border-color: rgba(56, 189, 248, 0.4) !important;
+  background: rgba(14, 165, 233, 0.16) !important;
 }
 
-.mp-hint:empty {
-  display: none;
+/* ============================================================
+   MAĞAZA MODALI
+   ============================================================ */
+.shop-modal-card {
+  width: min(1080px, 96vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 26px 26px 30px;
+  border-radius: 24px;
+  background: linear-gradient(160deg, rgba(12, 18, 32, 0.98), rgba(8, 12, 22, 0.99));
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.8);
 }
 
-.mp-retry-row {
+.shop-header-right {
   display: flex;
-  gap: 10px;
+  align-items: center;
+  gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 14px;
 }
 
-.mp-retry-row .mp-btn {
-  margin: 0;
-  flex: 1 1 180px;
+.shop-wallet {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: rgba(34, 197, 94, 0.14);
+  border: 1px solid rgba(74, 222, 128, 0.4);
 }
 
-.mp-btn-ghost {
-  background: rgba(15, 23, 42, 0.75);
-  border: 1px solid rgba(148, 163, 184, 0.45);
+.shop-wallet small {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #86efac;
+}
+
+#shop-money {
+  font-size: 19px;
+  font-weight: 900;
+  color: #4ade80;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Promo kod kutusu */
+.shop-code-box {
+  margin: 18px 0 20px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(255, 122, 0, 0.14), rgba(255, 42, 84, 0.08));
+  border: 1px solid rgba(255, 122, 0, 0.38);
+}
+
+.shop-code-text h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  color: #fed7aa;
+}
+
+.shop-code-text p {
+  margin: 0 0 12px;
+  font-size: 12px;
+  font-weight: 600;
   color: #cbd5e1;
 }
 
-.mp-diag {
-  margin-bottom: 14px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: rgba(2, 6, 23, 0.75);
-  border: 1px solid rgba(0, 229, 255, 0.28);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
-  line-height: 1.65;
-  color: #a5f3fc;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.mp-diag .ok { color: #4ade80; }
-.mp-diag .bad { color: #f87171; }
-
-#mp-modal-status.local { color: #fbbf24; }
-#mp-modal-status.live { color: #4ade80; }
-#mp-modal-status.err { color: #f87171; }
-
-/* Genel gizleme yardımcısı (butonlar için) */
-.mp-retry-row .hidden,
-.mp-btn.hidden {
-  display: none !important;
-}
-
-.mp-share-buttons {
+.shop-code-form {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
-.mp-share-buttons .mp-btn {
+.shop-input {
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(2, 6, 23, 0.8);
+  color: #fff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.shop-input::placeholder {
+  letter-spacing: 0.04em;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.shop-input:focus {
+  outline: 2px solid rgba(255, 122, 0, 0.6);
+  outline-offset: 1px;
+}
+
+.shop-cta {
+  flex: 0 0 auto;
+  padding: 12px 24px;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(135deg, #ff7a00, #ff2a54);
+  color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.15s ease;
+}
+
+.shop-cta:hover {
+  filter: brightness(1.1);
+}
+
+.shop-cta:active {
+  transform: scale(0.98);
+}
+
+.shop-cta:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.shop-code-msg {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  font-weight: 800;
+  min-height: 16px;
+}
+
+.shop-code-msg.ok { color: #4ade80; }
+.shop-code-msg.err { color: #f87171; }
+
+/* Araç kartları */
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(238px, 1fr));
+  gap: 14px;
+}
+
+.shop-car {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  transition: transform 0.15s ease, border-color 0.2s ease;
+}
+
+.shop-car:hover {
+  transform: translateY(-2px);
+  border-color: rgba(56, 189, 248, 0.5);
+}
+
+.shop-car.owned {
+  border-color: rgba(74, 222, 128, 0.42);
+  background: rgba(20, 40, 32, 0.55);
+}
+
+.shop-car.active {
+  border-color: #fbbf24;
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.55), 0 10px 28px rgba(251, 191, 36, 0.18);
+}
+
+.shop-car-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.shop-tier {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  color: #e2e8f0;
+}
+
+.shop-car h3 {
   margin: 0;
+  font-size: 14.5px;
+  font-weight: 900;
+  line-height: 1.25;
+  color: #f8fafc;
+}
+
+.shop-car .shop-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.shop-specs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+
+.shop-price-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.shop-price {
+  font-size: 15px;
+  font-weight: 900;
+  color: #4ade80;
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-price.free {
+  color: #a78bfa;
+}
+
+.shop-buy {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: none;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  color: #fff;
+  transition: filter 0.15s ease;
+}
+
+.shop-buy:hover { filter: brightness(1.1); }
+
+.shop-buy.insufficient {
+  background: rgba(148, 163, 184, 0.22);
+  color: #94a3b8;
+}
+
+.shop-buy.select {
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  color: #1c1917;
+}
+
+.shop-badge-owned {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  color: #4ade80;
+}
+
+@media (max-width: 720px) {
+  .menu-main-actions {
+    grid-template-columns: 1fr;
+  }
+  .shop-modal-card {
+    padding: 18px 14px 24px;
+  }
+  .shop-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 460px) {
+  .shop-grid {
+    grid-template-columns: 1fr;
+  }
+  .mbb-text strong {
+    font-size: 16px;
+  }
+}
+
+/* --- Kilitli araç kartı (garaj) --- */
+.car-card.locked {
+  opacity: 0.62;
+  filter: grayscale(0.35);
+}
+
+.car-card.locked:hover {
+  opacity: 0.9;
+  filter: grayscale(0.1);
+}
+
+.car-lock {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px dashed rgba(251, 191, 36, 0.45);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-align: center;
 }

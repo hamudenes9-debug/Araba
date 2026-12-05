@@ -18,10 +18,13 @@ const MODELS_DIR = path.join(ROOT, "public", "models");
 
 const gzipCache = new Map();
 function gzipOf(filePath) {
-  if (gzipCache.has(filePath)) return gzipCache.get(filePath);
+  const mtime = fs.statSync(filePath).mtimeMs;
+  const cached = gzipCache.get(filePath);
+  // mtime kontrolü: `npm run build` sonrası sunucuyu yeniden başlatmaya gerek yok
+  if (cached && cached.mtime === mtime) return cached;
   const raw = fs.readFileSync(filePath);
   const gz = zlib.gzipSync(raw, { level: 6 });
-  const entry = { raw, gz, mtime: fs.statSync(filePath).mtimeMs };
+  const entry = { raw, gz, mtime };
   gzipCache.set(filePath, entry);
   return entry;
 }

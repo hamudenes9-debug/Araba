@@ -1,9 +1,9 @@
 {
   "name": "hot-drift",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
-  "description": "HOT DRİFT - Three.js ile Tek HTML 3D Online Multiplayer Drift Oyunu (10 Araç, itch.io Uyumlu)",
+  "description": "HOT DRİFT — Three.js ile tek dosya 3D drift oyunu (10 araç, mağaza, ekonomi, itch.io uyumlu)",
   "scripts": {
     "dev": "node scripts/serve.mjs",
     "start": "node scripts/serve.mjs",
@@ -11,15 +11,14 @@
     "optimize-models": "node scripts/optimize_models.mjs",
     "build": "node scripts/build_single_html.mjs",
     "verify": "node scripts/verify_build.mjs",
-    "test": "node tests/geometry.test.mjs public/models && node tests/gameplay.test.mjs && node tests/multiplayer.test.mjs && node tests/boot.test.mjs && node tests/shipped.test.mjs",
+    "test": "node tests/geometry.test.mjs public/models && node tests/gameplay.test.mjs && node tests/shop.test.mjs && node tests/boot.test.mjs && node tests/shipped.test.mjs",
     "test:boot": "node tests/boot.test.mjs",
     "test:gameplay": "node tests/gameplay.test.mjs",
     "test:geometry": "node tests/geometry.test.mjs public/models",
-    "test:multiplayer": "node tests/multiplayer.test.mjs"
+    "test:shop": "node tests/shop.test.mjs"
   },
   "dependencies": {
     "fflate": "^0.8.2",
-    "peerjs": "^1.5.5",
     "three": "^0.170.0"
   },
   "devDependencies": {

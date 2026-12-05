@@ -1,8 +1,8 @@
 # 🔥 HOT DRİFT
 
 Three.js ile yazılmış, **tek HTML dosyasında** çalışan 3D drift oyunu.
-Cougar Circuit pisti, **10 efsane araç**, dokunmatik + klavye kontrolü ve
-**WebRTC (PeerJS) tabanlı online multiplayer**. itch.io HTML5 gömülmeleriyle uyumludur.
+Cougar Circuit pisti, **10 efsane araç**, dokunmatik + klavye kontrolü,
+**ana menü** ve **para/kod destekli mağaza**. itch.io HTML5 gömülmeleriyle uyumludur.
 
 > **Tek dosya sürümü:** [`HOT_DRIFT.html`](./HOT_DRIFT.html) — indir, çift tıkla, oyna.
 > İnternet, sunucu veya kurulum gerekmez.
@@ -35,11 +35,11 @@ Geliştirme sunucusu iki sürüm sunar:
 | `W A S D` / oklar | Gaz · fren · direksiyon |
 | `SPACE` | El freni (drift) |
 | `SHIFT` | Nitro |
-| **`E`** | **Araç seçimi / garaj** (menüdeyken aracı değiştirir) |
-| `1`–`9`, `0` | Doğrudan araç seçimi |
-| `P` | Multiplayer lobisi |
+| **`E`** | **Garaj** (menüdeyken sahip olduğun araçları değiştirir) |
+| **`M`** | **Mağaza** (araç satın al · promo kodu gir) |
+| `1`–`9`, `0` | Doğrudan araç seçimi (yalnızca sahip oldukların) |
 | `Q` | Kolay drift asistanı aç/kapa |
-| `C` | Kamera modu · `R` yola dön · `M` ses · `ESC` ana menü |
+| `C` | Kamera modu · `R` yola dön · `V` ses · `ESC` ana menü |
 
 ### Mobil Modu
 Ekranın altında dokunmatik gaz/fren pedalları, kaydırmalı direksiyon pedi ve
@@ -62,50 +62,37 @@ el freni düğmesi bulunur. Sağ üstteki garaj düğmesiyle araç değiştirili
 
 Her araç kendi fizik profiline (güç, ağırlık, direksiyon açısı, drift kolaylığı),
 motor sesine ve tekerlek rigine (`Steer_FL/FR`, `Spin_FL/FR/RL/RR`) sahiptir.
+
+### 💰 Mağaza, para ve promo kodu
+
+Oyun **ana menü** ile açılır: **ARABA OYNA** ve **MAĞAZA**. Mağaza ayrıca oyun
+içinde `M` tuşu veya sağ üstteki 🏪 düğmesiyle açılır.
+
+| Araç | Sınıf | Fiyat |
+| --- | --- | --- |
+| Tofaş Doğan SLX | 🎁 BAŞLANGIÇ | **Hediye (başlangıç aracı)** |
+| Nissan 240SX (S13) | 🇯🇵 JDM | 420.000 ₺ |
+| Nissan Silvia S14 Kouki | 🇯🇵 JDM | 520.000 ₺ |
+| Nissan Silvia S15 | 🇯🇵 JDM | 640.000 ₺ |
+| BMW M4 Competition | 🇩🇪 ALMAN | 950.000 ₺ |
+| Mitsubishi Evo IX APR | 🇯🇵 JDM | 1.750.000 ₺ |
+| Toyota Supra MK4 | 👑 EFSANE | 2.200.000 ₺ |
+| VeilSide Mazda RX-7 | 👑 EFSANE | 2.600.000 ₺ |
+| BMW M3 GT2 #92 | 🏁 GT2 | 3.100.000 ₺ |
+| Nissan Skyline GT-R R34 | 👑 EFSANE | 4.200.000 ₺ |
+
+- **Para kazanma:** drift puanı 1:1 ₺ olarak cüzdana yazılır (her 5.000 ₺'de bir diske kaydedilir).
+- **Başlangıç:** 15.000 ₺ + hediye Doğan SLX.
+- **Promo kodu:** `HOT` → **10.000.000 ₺**. Kod büyük/küçük harf ve boşluk duyarsızdır,
+  **yalnızca bir kez** kullanılabilir. Paylaşılabilir link: `HOT_DRIFT.html?code=HOT`
+  (mağazayı kod ön dolu açar).
+- **Kalıcılık:** para, sahip olunan araçlar, aktif araç ve kullanılmış kodlar
+  `localStorage` (`hot_drift_save_v1`) altında saklanır. Depolama kapalıysa (gizli
+  sekme / kısıtlı iframe) oyun bellekte çalışmaya devam eder, çökmez.
+- Kilitli araçlar garajda 🔒 ve fiyatıyla görünür; seçilmek istendiğinde oyun
+  mağazaya yönlendirir.
 Drift mekaniği bilinçli olarak **affedici**: el freni + direksiyon ile araç hızla
 yanlar, bırakınca kendini toparlar.
-
----
-
-## 🌐 Multiplayer (itch.io uyumlu)
-
-### Oda kodu: nasıl çalışır, neden bazen "bulunamadı" der?
-
-Oda kodu **oyunu kurduğun anda** ekranda görünür (`ODA KODUN` paneli) ve tek
-tıkla kopyalanır / davet linki olarak paylaşılır. "Oda bulunamadı" mesajı
-genellikle şu üç sebepten biridir — arayüzdeki **🔍 BAĞLANTI TESTİ** butonu
-hangisi olduğunu ölçüp söyler:
-
-| Belirti | Sebep | Çözüm |
-| --- | --- | --- |
-| "Sinyal sunucusuna ulaşılamadı" | `0.peerjs.com` engelli/yavaş (okul/iş ağı, VPN, bazı operatörler) | "⟳ TEKRAR DENE"; olmazsa aynı ağda deneyin |
-| "Oda bulunamadı: KOD" | Kod yanlış **veya** oda sahibi oyunu kapatmış/sekme arka planda | Kodu tekrar kontrol et, sahibi oyunu açık tutsun |
-| "27 saniye sonra bağlanılamadı" | Ağ SIM/NAT arkasında ve TURN rölesi engelli | Farklı ağ (mobil hotspot) deneyin |
-
-**TURN rölesi kritik:** İki oyuncu da mobil/ev ağındaysa (SIM arkası), STUN
-tek başına yetmez. Kod artık PeerJS'in varsayılan TURN sunucularını **silmez**,
-aksine korur ve üzerine ek STUN ekler. (Eski sürümde `config` vermek varsayılan
-TURN listesini eziyordu → "oda hep bulunamıyor" hatasının baş sorumlusu.)
-
-**Yerel mod dürüsttür:** Sinyal sunucusu erişilemezse oda yine kurulur (aynı
-tarayıcıdaki sekmeler + AI tandem botları çalışır) ama arayüz bunu
-`📴 YEREL` olarak işaretler — "bağlandı" yalanı söylenmez.
-
-**Davet linki:** `HOT_DRIFT.html?room=KOD` biçimindeki bağlantı, oyunu açan
-kişide kodu otomatik doldurur (itch.io dahil her yerde çalışır).
-
-Üç katman birlikte çalışır:
-
-1. **WebRTC P2P (PeerJS, oda kodu)** — Gerçek online oda. Sunucu gerekmez;
-   sadece PeerJS'in genel sinyalizasyon servisi kullanılır.
-2. **BroadcastChannel** — Aynı tarayıcıda açık sekmeler arasında anında senkron.
-3. **AI Tandem Botları** — Han (RX-7), Brian (R34), Sean (Evo IX) yapay zekâ rakipleri.
-
-**itch.io notu:** Oyun iframe içinde çalışırken WebRTC ve `BroadcastChannel`
-sorunsuz çalışır (HTTPS gerekir, itch.io sağlar). Yalnızca özel bir sinyal
-sunucusu kullanmıyorsanız PeerJS'in varsayılan bulut sunucusuna erişim gerekir;
-kurumsal/okul ağlarında bu engellenebilir — o durumda **Bot Rakipleri** ve
-**BroadcastChannel** modları çalışmaya devam eder, oyun asla kilitlenmez.
 
 ---
 
@@ -119,7 +106,7 @@ src/
   physics/TrackCollider.js   Pist çarpışma/kot kodlayıcısı
   vfx/DriftVFX.js            Lastik dumanı, iz kaydı
   audio/SoundEngine.js       WebAudio motor/patlama sesleri
-  network/MultiplayerManager.js  PeerJS + BroadcastChannel + AI botlar
+  game/Economy.js            Cüzdan, araç sahipliği, promo kodları, localStorage kaydı
   data/carsCatalog.js        10 aracın spesifikasyonları
   template.html / style.css  Tek dosya HTML iskeleti ve UI
 
@@ -134,6 +121,7 @@ scripts/
 tests/
   geometry.test.mjs          Boyut + rig doğrulaması (10 araç)
   gameplay.test.mjs          Fizik/drift davranışı (10 araç)
+  shop.test.mjs              Ekonomi + menü/mağaza DOM + uçtan uca kod/satın alma
   boot.test.mjs              Yükleme akışı: mutlu yol, bozuk GLB, eski tarayıcı, offline
   shipped.test.mjs           Dağıtılan dosyaların duman testi
 ```
@@ -168,8 +156,10 @@ tarafından otomatik doğrulanır.
 
 ## 📦 Sürüm geçmişi
 
-- **v1.4.0** — "Oda hep bulunamıyor" düzeltildi: TURN rölesi korunuyor,
-  oda kodu anında görünür, bağlantı testi + tekrar dene, davet linki.
+- **v1.5.0** — **Ana menü** (ARABA OYNA / MAĞAZA), **mağaza**: her aracın fiyatı,
+  başlangıç aracı hediye, drift puanı → ₺, promo kodu `HOT` = 10.000.000 ₺,
+  `localStorage` kaydı. Multiplayer (PeerJS, oda kodu, botlar) tamamen kaldırıldı.
+- **v1.4.0** — "Oda hep bulunamıyor" düzeltildi (TURN rölesi, oda kodu, tekrar dene).
 - **v1.3.0** — Yükleme ekranı takılması düzeltildi, 47.7 MB → 12.8 MB,
   dayanıklı yükleyici, sağlam mod, yedek modeller, otomatik testler.
 - **v1.2.0** — 10 araç, Multiplayer (PeerJS + botlar), Tokyo Drift araçları.

@@ -148,12 +148,17 @@ console.log("Bundle hazır.\n");
   const barWidth = window.document.getElementById("loading-bar").style.width;
   const percent = window.document.getElementById("loading-percent").textContent;
 
+  // Mağaza ekonomisi: başlangıçta yalnızca hediye araç sahipli. Kalan 9 aracı
+  // test için satın al (yeterli para ver) ve sonra yüklenebildiklerini say.
   let loadedCars = 0;
   if (api) {
+    api.wallet.addMoney(50_000_000);
     for (let i = 0; i < 10; i++) {
       try {
-        await api.selectCarByIndex(i);
-        loadedCars++;
+        const car = api.catalog?.[i];
+        if (car && !api.wallet.owns(car.id)) api.wallet.buy(car.id, car.price);
+        const ok = await api.selectCarByIndex(i, { silent: true });
+        if (ok) loadedCars++;
       } catch (err) {
         console.log(`   araç ${i}:`, err.message);
       }
