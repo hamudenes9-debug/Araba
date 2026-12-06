@@ -328,8 +328,8 @@ function buildHtml(js) {
   check(api.wallet.money === STARTING_MONEY + 10_000_000 - 4_200_000, "Araç fiyatı cüzdandan düştü", `${api.wallet.money.toLocaleString("tr-TR")} ₺`);
   check(api.getCurrentCar().id === "r34", "Satın alınan araç aktif araç oldu", api.getCurrentCar().id);
 
-  // --- Yeni araçlar: Aventador + Porsche 911 (Sketchfab, prosedürel gövde) ---
-  for (const id of ["aventador", "porsche911"]) {
+  // --- Yeni araçlar: M2 Widebody + AE-86 + R35 PRO (Sketchfab, prosedürel gövde) ---
+  for (const id of ["bmw_m2", "ae86", "gtr_r35"]) {
     const car = CARS_CATALOG.find((c) => c.id === id);
     check(!!car, `Katalogda yeni araç var: ${id}`, car?.name || "");
     check(!!car?.procedural && !!car?.sketchfab, `${id}: Sketchfab kaynaklı prosedürel araç olarak işaretli`);
@@ -339,17 +339,29 @@ function buildHtml(js) {
     const ok = await api.selectCarByIndex(CARS_CATALOG.findIndex((c) => c.id === id), { silent: true });
     check(ok && api.getCurrentCar().id === id, `${car.name} seçilip pistte kullanılabiliyor`, api.getCurrentCar().id);
   }
-  const avent = CARS_CATALOG.find((c) => c.id === "aventador");
-  const porsche = CARS_CATALOG.find((c) => c.id === "porsche911");
-  check(avent.price > Math.max(...CARS_CATALOG.filter((c) => c.id !== "aventador").map((c) => c.price)),
-    "Aventador en pahalı araç (amiral)", `${avent.price.toLocaleString("tr-TR")} ₺`);
-  check(porsche.price === 4_900_000, "Porsche 911 fiyatı 4.900.000 ₺", `${porsche.price.toLocaleString("tr-TR")} ₺`);
-  check(doc.querySelectorAll("#shop-cars .shop-car.owned").length === 2, "Mağaza satın alma sonrası yenilendi (2 sahip)");
+
+  // Kaldırılan araçlar gerçekten yok
+  check(!CARS_CATALOG.some((c) => c.id === "aventador" || c.id === "porsche911" || /Lamborghini|Porsche/i.test(c.name)),
+    "Lamborghini ve Porsche katalogdan kaldırıldı");
+
+  const m2 = CARS_CATALOG.find((c) => c.id === "bmw_m2");
+  const ae86 = CARS_CATALOG.find((c) => c.id === "ae86");
+  const r35 = CARS_CATALOG.find((c) => c.id === "gtr_r35");
+  check(m2.name.includes("M2") && m2.fallbackShape === "drift", "M2 Widebody drift gövdesiyle tanımlı", m2.name);
+  check(/AE-86/i.test(ae86.name) && ae86.fallbackShape === "retro", "AE-86 retro gövdesiyle tanımlı", ae86.name);
+  check(/R35/.test(r35.name) && r35.fallbackShape === "widebody", "R35 PRO widebody gövdesiyle tanımlı", r35.name);
+  check(r35.price > m2.price && m2.price > ae86.price, "Fiyat sıralaması: AE-86 < M2 < R35",
+    `${ae86.price.toLocaleString("tr-TR")} < ${m2.price.toLocaleString("tr-TR")} < ${r35.price.toLocaleString("tr-TR")}`);
 
   // Kilitli araç seçilmeye çalışılırsa mağazaya yönlendirilir
+  const lockedCar = CARS_CATALOG.find((c) => !api.wallet.owns(c.id));
   const beforeLocked = api.getCurrentCar().id;
-  const selected = await api.selectCarByIndex(CARS_CATALOG.findIndex((c) => c.id === "bmw"));
-  check(selected === false && api.getCurrentCar().id === beforeLocked, "Kilitli araç seçilemez (satın almaya yönlendirir)");
+  const selected = await api.selectCarByIndex(CARS_CATALOG.findIndex((c) => c.id === lockedCar.id));
+  check(
+    selected === false && api.getCurrentCar().id === beforeLocked,
+    "Kilitli araç seçilemez (satın almaya yönlendirir)",
+    lockedCar.id
+  );
 
   // Mağazayı kapat → oyuna gir
   click("btn-close-shop");

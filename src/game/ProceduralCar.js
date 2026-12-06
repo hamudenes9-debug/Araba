@@ -1,12 +1,24 @@
 /**
  * HOT DRİFT — Prosedürel araç gövdeleri.
  *
- * GLB'si olmayan araçlar (ör. Sketchfab'dan eklenen Aventador / 911) için
- * çalışma zamanında üretilen gövdeler. Amaç: oyunun hiçbir araçta "kutu araba"
- * göstermemesi, tekerlek riginin (Steer_/Spin_) her zaman hazır olması ve
- * duman/lastik izinin doğru pivotlardan çıkması.
+ * GLB'si olmayan araçlar (Sketchfab'dan eklenen M2 Widebody, AE-86, R35 PRO)
+ * için çalışma zamanında üretilen gövdeler. Amaç: oyunun hiçbir araçta
+ * "kutu araba" göstermemesi, tekerlek riginin (Steer_/Spin_) her zaman hazır
+ * olması ve duman/lastik izinin doğru pivotlardan çıkması.
  */
 import * as THREE from "three";
+
+/**
+ * Prosedürel gövdenin tekerlek pivotları (cars_meta.json yoksa kullanılır).
+ * Geniş gövdelerde tekerlekler biraz daha dışarıda ve uzun dingil mesafesinde.
+ */
+const WHEEL_LAYOUT = {
+  widebody: { x: 1.02, z: 1.46 },
+  drift: { x: 0.98, z: 1.42 },
+  retro: { x: 0.84, z: 1.28 },
+  super: { x: 0.94, z: 1.42 },
+  coupe: { x: 0.94, z: 1.42 },
+};
 
 export function buildFallbackCarModel(carItem) {
   const group = new THREE.Group();
@@ -53,8 +65,9 @@ export function buildFallbackCarModel(carItem) {
     group.add(steer);
     return isFront;
   };
-  const wheelX = carItem?.fallbackShape ? 0.94 : 0.86;
-  const wheelZ = carItem?.fallbackShape ? 1.42 : 1.36;
+  const layout = WHEEL_LAYOUT[carItem?.fallbackShape] || { x: 0.86, z: 1.36 };
+  const wheelX = layout.x;
+  const wheelZ = layout.z;
   makeWheel("FL", wheelX, wheelZ, true);
   makeWheel("FR", -wheelX, wheelZ, true);
   makeWheel("RL", wheelX, -wheelZ, false);
@@ -63,10 +76,12 @@ export function buildFallbackCarModel(carItem) {
 }
 
 /**
- * Prosedürel süper spor / coupe gövdesi.
+ * Prosedürel araç gövdesi.
  * GLB'si olmayan araçlar için "kutu araba" yerine tanınabilir bir siluet üretir:
- *   • super → Aventador: alçak, köşeli, orta motorlu kama
- *   • coupe → 911: yuvarlak hatlı, arkaya eğimli fastback
+ *   • drifting / drift  → BMW M2 Widebody: geniş çamurluk, büyük kanat
+ *   • retro             → AE-86: ince, köşeli, hafif hatchback
+ *   • widebody          → R35 PRO: kaslı GT-R, dev kanat
+ *   • super / coupe     → eski şekiller (yedek uyumluluk)
  * Tekerlek pivotları (Steer_/Spin_) dışarıda eklenir, bu yüzden burada yok.
  */
 function addSupercarBody(group, shape, bodyMat, glassMat) {
@@ -115,6 +130,41 @@ function addSupercarBody(group, shape, bodyMat, glassMat) {
     addMesh(new THREE.BoxGeometry(0.44, 0.12, 0.1), lightMat, -0.62, 0.72, 2.2);
     addMesh(new THREE.BoxGeometry(0.52, 0.1, 0.08), tailMat, 0.6, 0.74, -2.22);
     addMesh(new THREE.BoxGeometry(0.52, 0.1, 0.08), tailMat, -0.6, 0.74, -2.22);
+  } else if (shape === "drift" || shape === "widebody") {
+    // BMW M2 Widebody / R35 PRO: kaslı gövde + geniş çamurluk + büyük kanat
+    const isWide = shape === "widebody";
+    addMesh(new THREE.BoxGeometry(isWide ? 2.0 : 1.92, 0.5, isWide ? 4.42 : 4.3), bodyMat, 0, 0.6, 0);
+    addMesh(new THREE.BoxGeometry(1.68, 0.34, 1.3), bodyMat, 0, 0.86, 1.28, 0.1); // ön kaput
+    addMesh(new THREE.BoxGeometry(isWide ? 1.56 : 1.5, 0.46, 1.85), glassMat, 0, 1.02, -0.2); // kabin
+    addMesh(new THREE.BoxGeometry(1.6, 0.2, 1.1), bodyMat, 0, 0.96, -1.22, -0.12); // arka cam
+    // Geniş çamurluklar (widebody hissi)
+    addMesh(new THREE.BoxGeometry(isWide ? 2.18 : 2.1, 0.3, isWide ? 1.1 : 1.0), bodyMat, 0, 0.6, 1.4);
+    addMesh(new THREE.BoxGeometry(isWide ? 2.2 : 2.12, 0.32, isWide ? 1.2 : 1.1), bodyMat, 0, 0.6, -1.4);
+    // Ön splitter + difüzör
+    addMesh(new THREE.BoxGeometry(1.98, 0.09, 0.4), accentMat, 0, 0.36, isWide ? 2.22 : 2.14);
+    addMesh(new THREE.BoxGeometry(1.8, 0.12, 0.46), accentMat, 0, 0.6, isWide ? -2.22 : -2.14);
+    // Büyük yarış kanadı (R35'te daha geniş)
+    addMesh(new THREE.BoxGeometry(isWide ? 1.92 : 1.74, 0.07, 0.4), accentMat, 0, isWide ? 1.24 : 1.18, -1.96);
+    addMesh(new THREE.BoxGeometry(0.09, 0.3, 0.16), accentMat, 0.78, isWide ? 1.08 : 1.02, -1.96);
+    addMesh(new THREE.BoxGeometry(0.09, 0.3, 0.16), accentMat, -0.78, isWide ? 1.08 : 1.02, -1.96);
+    // Farlar + stop bandı
+    addMesh(new THREE.BoxGeometry(0.46, 0.13, 0.1), lightMat, 0.58, 0.74, isWide ? 2.16 : 2.08);
+    addMesh(new THREE.BoxGeometry(0.46, 0.13, 0.1), lightMat, -0.58, 0.74, isWide ? 2.16 : 2.08);
+    addMesh(new THREE.BoxGeometry(1.45, 0.1, 0.08), tailMat, 0, 0.8, -(isWide ? 2.18 : 2.1));
+  } else if (shape === "retro") {
+    // AE-86: ince, köşeli, hafif hatchback (pop-up farlar + ince stoplar)
+    addMesh(new THREE.BoxGeometry(1.66, 0.42, 3.95), bodyMat, 0, 0.56, 0);
+    addMesh(new THREE.BoxGeometry(1.58, 0.26, 1.35), bodyMat, 0, 0.8, 1.12, 0.03); // ön kaput
+    addMesh(new THREE.BoxGeometry(1.44, 0.4, 1.6), glassMat, 0, 0.94, -0.1); // kabin
+    addMesh(new THREE.BoxGeometry(1.5, 0.16, 1.0), bodyMat, 0, 0.84, -1.25, -0.08); // hatch
+    addMesh(new THREE.BoxGeometry(1.72, 0.18, 0.8), bodyMat, 0, 0.58, 1.3); // ön çamurluk
+    addMesh(new THREE.BoxGeometry(1.74, 0.2, 0.9), bodyMat, 0, 0.58, -1.3); // arka çamurluk
+    addMesh(new THREE.BoxGeometry(1.66, 0.07, 0.26), accentMat, 0, 0.36, 1.82); // ön lip
+    addMesh(new THREE.BoxGeometry(0.8, 0.07, 0.24), accentMat, 0, 0.78, -1.9); // küçük kanat
+    // Pop-up farlar ve ince stop bandı
+    addMesh(new THREE.BoxGeometry(0.4, 0.08, 0.34), lightMat, 0.5, 0.72, 1.76);
+    addMesh(new THREE.BoxGeometry(0.4, 0.08, 0.34), lightMat, -0.5, 0.72, 1.76);
+    addMesh(new THREE.BoxGeometry(1.4, 0.09, 0.07), tailMat, 0, 0.7, -1.96);
   } else {
     // 911: yuvarlak hatlı ön, geniş çamurluklar, arkaya akan tavan
     addMesh(new THREE.BoxGeometry(1.9, 0.46, 3.35), bodyMat, 0, 0.58, -0.1);
@@ -132,10 +182,8 @@ function addSupercarBody(group, shape, bodyMat, glassMat) {
   }
 }
 
-/** Prosedürel gövdenin tekerlek pivotları (cars_meta.json yoksa kullanılır). */
 export function proceduralWheels(carItem) {
-  const x = carItem?.fallbackShape ? 0.94 : 0.86;
-  const z = carItem?.fallbackShape ? 1.42 : 1.36;
-  const mk = (sx, sz) => ({ pivot: [sx * x, 0.3, sz * z], radius: 0.33 });
+  const layout = WHEEL_LAYOUT[carItem?.fallbackShape] || { x: 0.86, z: 1.36 };
+  const mk = (sx, sz) => ({ pivot: [sx * layout.x, 0.3, sz * layout.z], radius: 0.33 });
   return { FL: mk(1, 1), FR: mk(-1, 1), RL: mk(1, -1), RR: mk(-1, -1) };
 }

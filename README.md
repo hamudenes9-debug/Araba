@@ -1,7 +1,7 @@
 # 🔥 HOT DRİFT
 
 Three.js ile yazılmış, **tek HTML dosyasında** çalışan 3D drift oyunu.
-Cougar Circuit pisti, **12 efsane araç**, dokunmatik + klavye kontrolü,
+Cougar Circuit pisti, **13 efsane araç**, dokunmatik + klavye kontrolü,
 **ana menü (Araba · Oyun · Mağaza)** ve **para/kod destekli mağaza**. itch.io HTML5 gömülmeleriyle uyumludur.
 
 > **Tek dosya sürümü:** [`HOT_DRIFT.html`](./HOT_DRIFT.html) — indir, çift tıkla, oyna.
@@ -47,7 +47,7 @@ el freni düğmesi bulunur. Sağ üstteki garaj düğmesiyle araç değiştirili
 
 ---
 
-## 🏎️ Araçlar (12)
+## 🏎️ Araçlar (13)
 
 1. **Nissan Skyline GT-R R34** — Brian'ın Fast & Furious R34'ü
 2. **2006 APR Lancer Evolution IX GSR** — Tokyo Drift (Sean)
@@ -59,8 +59,9 @@ el freni düğmesi bulunur. Sağ üstteki garaj düğmesiyle araç değiştirili
 8. **Nissan 240SX (S13) Pro**
 9. **Nissan Silvia S14 Kouki**
 10. **2009 BMW M3 GT2 #92**
-11. **Lamborghini Aventador** — Sketchfab modeli: [EgirX](https://sketchfab.com/EgirX)
-12. **(FREE) Porsche 911 Carrera 4S** — Sketchfab modeli: [Lionsharp Studios](https://sketchfab.com/lionsharp)
+11. **BMW M2 Widebody Drift** — Sketchfab modeli: [Drifter Models✨](https://sketchfab.com/Golden-Models)
+12. **Toyota AE-86 Drift** — Sketchfab modeli: [BearInteractive](https://sketchfab.com/BearInteractiveAssets)
+13. **Nissan R35 PRO Drift** — Sketchfab modeli: [Drifter Models✨](https://sketchfab.com/Golden-Models)
 
 Her araç kendi fizik profiline (güç, ağırlık, direksiyon açısı, drift kolaylığı),
 motor sesine ve tekerlek rigine (`Steer_FL/FR`, `Spin_FL/FR/RL/RR`) sahiptir.
@@ -90,8 +91,9 @@ OYUN seçili modda başlar. Mağaza ayrıca oyun içinde `M`, garaj `E` tuşuyla
 | VeilSide Mazda RX-7 | 👑 EFSANE | 2.600.000 ₺ |
 | BMW M3 GT2 #92 | 🏁 GT2 | 3.100.000 ₺ |
 | Nissan Skyline GT-R R34 | 👑 EFSANE | 4.200.000 ₺ |
-| Porsche 911 Carrera 4S (Sketchfab) | 🇩🇪 ALMAN | 4.900.000 ₺ |
-| Lamborghini Aventador (Sketchfab) | 🇮🇹 SÜPER | 6.500.000 ₺ |
+| Toyota AE-86 Drift (Sketchfab) | 🇯🇵 JDM | 780.000 ₺ |
+| BMW M2 Widebody Drift (Sketchfab) | 🇩🇪 ALMAN | 3.900.000 ₺ |
+| Nissan R35 PRO Drift (Sketchfab) | 👑 EFSANE | 5.800.000 ₺ |
 
 - **Para kazanma:** drift puanı 1:1 ₺ olarak cüzdana yazılır (her 5.000 ₺'de bir diske kaydedilir).
 - **Başlangıç:** 15.000 ₺ + hediye Doğan SLX.
@@ -121,7 +123,8 @@ src/
   vfx/DriftVFX.js            Lastik dumanı, iz kaydı
   audio/SoundEngine.js       WebAudio motor/patlama sesleri
   game/Economy.js            Cüzdan, araç sahipliği, promo kodları, localStorage kaydı
-  data/carsCatalog.js        12 aracın spesifikasyonları (fiyat, sınıf, fizik)
+  data/carsCatalog.js        13 aracın spesifikasyonları (fiyat, sınıf, fizik)
+  game/ProceduralCar.js      GLB'si olmayan araçlar için prosedürel gövdeler
   template.html / style.css  Tek dosya HTML iskeleti ve UI
 
 scripts/
@@ -170,9 +173,11 @@ tarafından otomatik doğrulanır.
 
 ## 📦 Sürüm geçmişi
 
+- **v1.7.0** — **BMW M2 Widebody Drift**, **Toyota AE-86 Drift** ve
+  **Nissan R35 PRO Drift** eklendi (prosedürel gövdeler); Lamborghini ve Porsche
+  kaldırıldı.
 - **v1.6.0** — Ana menü **Araba · Oyun · Mağaza** olarak yenilendi (menü hatası
-  giderildi), **Lamborghini Aventador** ve **Porsche 911 Carrera 4S** eklendi,
-  yeni **ALL** kodu (100.000.000 ₺), mağazada kod örneği artık gösterilmiyor.
+  giderildi), yeni **ALL** kodu (100.000.000 ₺), mağazada kod örneği gösterilmiyor.
 - **v1.5.0** — **Ana menü** (ARABA OYNA / MAĞAZA), **mağaza**: her aracın fiyatı,
   başlangıç aracı hediye, drift puanı → ₺, promo kodu `HOT` = 10.000.000 ₺,
   `localStorage` kaydı. Multiplayer (PeerJS, oda kodu, botlar) tamamen kaldırıldı.
