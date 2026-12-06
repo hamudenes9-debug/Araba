@@ -217,3 +217,37 @@ tarafından otomatik doğrulanır.
 
 Model ve marka isimleri tanıtım amaçlıdır; ilgili hak sahiplerine aittir.
 Kod MIT lisansı altında paylaşılabilir.
+
+---
+
+## 🧩 Yeni model ekleme (tek komut)
+
+Sketchfab'dan indirdiğin (veya elindeki) bir `.glb`'yi oyuna hazırlamak için
+`assets_src/sketchfab/` altına at ve çalıştır:
+
+```bash
+node scripts/build_sketchfab_cars.mjs --file assets_src/sketchfab/civic_hx.glb \
+  --id civic_hx --name "1996 Honda Civic HX Coupe" --width 1.90 --ratio 0.6
+```
+
+Script modeli katalog ölçüsüne çeker, yere oturtur, **tekerlekleri geometriden
+bulur** (silindirimsiler + 4 çeyrek küme; jant/lastik/disk/kaliper dahil),
+`Steer_FL/FR → Spin_FL/FR`, `Spin_RL/RR` rigini kurar, dokuları küçültür ve
+geometriyi sadeleştirir. Model tekerlekleri ayrı düğüm olarak getiriyorsa
+pivotlar düğümden alınır:
+
+```bash
+node scripts/build_sketchfab_cars.mjs --file assets_src/sketchfab/x.glb \
+  --id x --wheels Wheel1,Wheel2,Wheel3,Wheel4
+```
+
+Sonra modeli `src/data/carsCatalog.js`'e bir satır olarak ekle:
+
+```js
+{ id: "civic_hx", price: 0, tier: "🇯🇵 JDM", name: "1996 Honda Civic HX Coupe",
+  file: "./models/civic_hx.glb", engineType: "i4_turbo",
+  stats: {...}, physics: {...}, exhausts: [[0.42, 0.22, -2.05]], paintableMaterial: null }
+```
+
+`npm test` rigi ve ölçüleri doğrular; `npx tsx`/`node scripts/render_car.mjs`
+ile 4 açıdan render alıp gözle kontrol edebilirsin.

@@ -115,8 +115,54 @@ await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 
 const args = process.argv.slice(2);
+const flag = (n, d = null) => {
+  const i = args.indexOf(`--${n}`);
+  return i >= 0 && args[i + 1] ? args[i + 1] : d;
+};
 const onlyIdx = args.indexOf("--only");
-const only = onlyIdx >= 0 && args[onlyIdx + 1] ? args[onlyIdx + 1].split(",") : null;
+let only = onlyIdx >= 0 && args[onlyIdx + 1] ? args[onlyIdx + 1].split(",") : null;
+
+/**
+ * Tek dosya modu: elle indirdiğin bir GLB'yi tek komutla oyuna ekler.
+ *   node scripts/build_sketchfab_cars.mjs --file path/civic_hx.glb --id civic_hx \
+ *        --width 1.90 --tex 512 --ratio 0.6
+ * Dosya adından id türetilir; tekerlek düğümleri varsa --wheels ile verilebilir
+ * (FL,FR,RL,RR düğüm adları: --wheels Wheel1,Wheel2,Wheel3,Wheel4).
+ */
+const fileArg = flag("file");
+if (fileArg) {
+  const abs = path.resolve(ROOT, fileArg);
+  if (!fs.existsSync(abs)) {
+    console.error(`Dosya yok: ${abs}`);
+    process.exit(1);
+  }
+  const base = path.basename(abs, path.extname(abs));
+  const id = flag("id", base.replace(/[^a-z0-9_]+/gi, "_").toLowerCase());
+  const wheelsArg = flag("wheels");
+  const wheelTags = ["FL", "FR", "RL", "RR"];
+  let wheelNodes = null;
+  if (wheelsArg) {
+    const parts = wheelsArg.split(",").map((v) => v.trim());
+    if (parts.length !== 4) {
+      console.error("--wheels tam 4 düğüm adı istiyor: FL,FR,RL,RR");
+      process.exit(1);
+    }
+    wheelNodes = Object.fromEntries(wheelTags.map((t, i) => [t, parts[i]]));
+  }
+  MODELS.push({
+    id,
+    label: flag("name", id),
+    src: abs,
+    out: flag("out", `${id}.glb`),
+    width: Number(flag("width", "1.95")),
+    ratio: Number(flag("ratio", "0.8")),
+    maxTex: Number(flag("tex", "512")),
+    quality: Number(flag("quality", "76")),
+    credit: flag("credit", "Elle eklenen model"),
+    wheelNodes,
+  });
+  only = [id]; // tek dosya modu: diğer modelleri yeniden işleme
+}
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const fmt = (v) => v.toFixed(3);
@@ -188,7 +234,7 @@ let processed = 0;
 
 for (const cfg of MODELS) {
   if (only && !only.includes(cfg.id)) continue;
-  const srcPath = path.join(SRC, cfg.src);
+  const srcPath = path.isAbsolute(cfg.src) ? cfg.src : path.join(SRC, cfg.src);
   if (!fs.existsSync(srcPath)) {
     console.warn(`! ${cfg.src} bulunamadı, atlandı`);
     continue;
