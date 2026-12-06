@@ -28,7 +28,7 @@ check(scriptOffset > 0 && firstAssetOffset > scriptOffset,
   `script@${scriptOffset} < assets@${firstAssetOffset}`);
 
 const tags = [...single.matchAll(/<script type="text\/plain" id="(b64-[a-z0-9-]+)">/g)].map((m) => m[1]);
-const EXPECTED_ASSETS = 17; // pist(glb/meta/physics) + cars_meta + 13 araç GLB
+const EXPECTED_ASSETS = 18; // pist(glb/meta/physics) + cars_meta + 14 araç GLB
 check(tags.length === EXPECTED_ASSETS, `${EXPECTED_ASSETS} varlık gömülü`, `${tags.length} adet`);
 
 const metaOk = /<meta name="hot-drift-assets" content="embedded"\s*\/?>/.test(single);

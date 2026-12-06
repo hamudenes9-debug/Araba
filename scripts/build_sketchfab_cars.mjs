@@ -73,6 +73,19 @@ const MODELS = [
     credit: "Sketchfab · Dodge Challenger SRT Super Stock",
   },
   {
+    id: "ae86",
+    label: "Toyota AE86 Trueno",
+    src: "toyota_ae86.glb",
+    out: "toyota_ae86_drift.glb",
+    width: 1.86,     // gerçek AE86: 1.62 m gövde + geniş çamurluk
+    ratio: 1.0,      // sadece 12k üçgen, sadeleştirmeye gerek yok
+    maxTex: 512,
+    quality: 80,
+    credit: "Toyota AE86 Trueno (Sketchfab)",
+    // Bu modelde tekerlekler ayrı düğüm: pivotu düğümün kendi konumundan al
+    wheelNodes: { FL: "Wheel1", FR: "Wheel2", RL: "Wheel3", RR: "Wheel4" },
+  },
+  {
     id: "civic",
     label: "1999 Honda Civic Si",
     src: "honda_civic_si.glb",
@@ -196,10 +209,13 @@ for (const cfg of MODELS) {
   // --- 1) Tohum tekerlek üçgenleri ---------------------------------------
   const seeds = []; // {entry, prim, matrix, material}
   const addSeeds = (entry, why) => {
+    const forced = why === "düğüm";
     for (const prim of entry.mesh.listPrimitives()) {
       const mat = prim.getMaterial();
       const name = `${mat?.getName() || ""}`;
-      if (BODY_MAT.test(name)) continue;
+      // Ayrı tekerlek düğümü verilmişse malzeme ipucuna güvenilmez
+      // (ör. AE86'nın tek "Body" malzemesi her şeyi kapsıyor).
+      if (!forced && BODY_MAT.test(name)) continue;
       seeds.push({ entry, prim, matrix: entry.wm, why });
     }
   };
@@ -213,7 +229,9 @@ for (const cfg of MODELS) {
     const outZ = Math.abs(c.z - center.z) > size.z * 0.18;
     const geomSeed = thinAxle && round && low && outX && outZ;
     const hasWheelMat = e.mesh.listPrimitives().some((p) => WHEEL_MAT.test(`${p.getMaterial()?.getName() || ""}`));
-    if (geomSeed || hasWheelMat) addSeeds(e, geomSeed ? "geometri" : "malzeme");
+    // Ayrı tekerlek düğümü tanımlıysa o düğümler de doğrudan tohum sayılır
+    const namedWheel = cfg.wheelNodes && Object.values(cfg.wheelNodes).includes(e.node.getName());
+    if (geomSeed || hasWheelMat || namedWheel) addSeeds(e, namedWheel ? "düğüm" : geomSeed ? "geometri" : "malzeme");
   }
   if (!seeds.length) throw new Error(`${cfg.id}: tekerlek tohumu bulunamadı`);
 
@@ -256,6 +274,25 @@ for (const cfg of MODELS) {
       halfWidth: Math.max(s.x, Math.min(s.y, s.z) * 0.35) / 2,
     };
   }
+  // Ayrı tekerlek düğümü olan modellerde (ör. AE86: Wheel1..4) pivot düğümün
+  // kendi konumudur — geometriden kestirmekten daha doğru, çünkü tekerlek
+  // geometrisi tam yuvarlak olmayabilir (lastik yanağı ezik).
+  if (cfg.wheelNodes) {
+    for (const w of WHEELS) {
+      const nodeName = cfg.wheelNodes[w.tag];
+      const hit = entries.find((e) => e.node.getName() === nodeName);
+      if (!hit) throw new Error(`${cfg.id}: ${w.tag} için "${nodeName}" düğümü yok`);
+      const p = new THREE.Vector3().setFromMatrixPosition(hit.wm);
+      hubs[w.tag].x = p.x;
+      hubs[w.tag].y = p.y;
+      hubs[w.tag].z = p.z;
+      const s2 = hit.box.getSize(new THREE.Vector3());
+      hubs[w.tag].r = Math.max(s2.y, s2.z) / 2;
+      hubs[w.tag].halfWidth = s2.x / 2;
+      console.log(`  ${w.tag} ← düğüm "${nodeName}" pivot(${fmt(p.x)},${fmt(p.y)},${fmt(p.z)}) r=${fmt(hubs[w.tag].r)}`);
+    }
+  }
+
   // Ön/arka ve sağ/sol simetrisi: yarıçap ve y yüksekliği ortak olsun (titreme olmasın)
   const avgR = Object.values(hubs).reduce((a, h) => a + h.r, 0) / 4;
   const avgY = Object.values(hubs).reduce((a, h) => a + h.y, 0) / 4;
@@ -302,7 +339,15 @@ for (const cfg of MODELS) {
           tmp.set(vv[0], vv[1], vv[2]).applyMatrix4(e.wm);
           x += tmp.x / 3; y += tmp.y / 3; z += tmp.z / 3;
         }
-        const id = blocked ? "body" : wheelIdOf(x, y, z);
+        let id = blocked ? "body" : wheelIdOf(x, y, z);
+        // Düğüm adı önceliği: tekerlek geometrisi tam yuvarlak değilse (lastik
+        // yanağı ezik, disk/kaliper dışarı taşmış) yarıçap testi ıskalayabilir.
+        if (id === "body" && cfg.wheelNodes) {
+          const ownerName = e.node.getName();
+          for (const w of WHEELS) {
+            if (cfg.wheelNodes[w.tag] === ownerName) { id = w.tag; break; }
+          }
+        }
         stats[id]++;
         if (!groups.has(id)) groups.set(id, []);
         groups.get(id).push(i / 3);

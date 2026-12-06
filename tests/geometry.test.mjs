@@ -18,6 +18,7 @@ const cars = [
   "toyota_supra_mk4.glb", "tofas_dogan_slx.glb", "bmw_m4_comp.glb",
   "nissan_s15.glb", "nissan_240sx.glb", "nissan_s14.glb", "bmw_m3_gt2.glb",
   "nissan_r35_pro_drift.glb", "dodge_challenger_srt.glb", "honda_civic_si.glb",
+  "toyota_ae86_drift.glb",
 ];
 const RIG = ["Steer_FL", "Steer_FR", "Spin_FL", "Spin_FR", "Spin_RL", "Spin_RR"];
 

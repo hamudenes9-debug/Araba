@@ -51,6 +51,7 @@ async function buildSingleHtml() {
     ["b64-r35-glb", "nissan_r35_pro_drift.glb"],
     ["b64-challenger-glb", "dodge_challenger_srt.glb"],
     ["b64-civic-glb", "honda_civic_si.glb"],
+    ["b64-ae86-glb", "toyota_ae86_drift.glb"],
   ];
 
   const embeddedTags = [];

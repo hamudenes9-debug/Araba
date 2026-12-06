@@ -47,7 +47,7 @@ el freni düğmesi bulunur. Sağ üstteki garaj düğmesiyle araç değiştirili
 
 ---
 
-## 🏎️ Araçlar (15)
+## 🏎️ Araçlar (14)
 
 1. **Nissan Skyline GT-R R34** — Brian'ın Fast & Furious R34'ü
 2. **2006 APR Lancer Evolution IX GSR** — Tokyo Drift (Sean)
@@ -59,23 +59,25 @@ el freni düğmesi bulunur. Sağ üstteki garaj düğmesiyle araç değiştirili
 8. **Nissan 240SX (S13) Pro**
 9. **Nissan Silvia S14 Kouki**
 10. **2009 BMW M3 GT2 #92**
-11. **BMW M2 Widebody Drift** — Sketchfab modeli: [Drifter Models✨](https://sketchfab.com/Golden-Models)
-12. **Toyota AE-86 Drift** — Sketchfab modeli: [BearInteractive](https://sketchfab.com/BearInteractiveAssets)
-13. **Nissan R35 PRO Drift** — gerçek GLB: AIMGAIN GT-R R35 (Sketchfab)
-14. **Dodge Challenger SRT Hellcat** — gerçek GLB: 6.2L HEMI Super Stock (Sketchfab)
-15. **Honda Civic Si** — gerçek GLB: 1999 Civic Si (Sketchfab, Ddiaz Design)
+11. **Toyota AE86 Trueno** — gerçek GLB: Hachi-Roku Trueno
+12. **Nissan R35 PRO Drift** — gerçek GLB: AIMGAIN GT-R R35
+13. **Dodge Challenger SRT Hellcat** — gerçek GLB: SRT Super Stock
+14. **Honda Civic Si** — gerçek GLB: Honda Civic Si
+
+> **3D modeli olmayan araç yok.** Katalogdaki 14 aracın tamamı riglenmiş gerçek
+> GLB ile yüklenir; prosedürel gövdeyle çizilen araç kalmadı (BMW M2 Widebody
+> modeli olmadığı için katalogdan silindi).
 
 Her araç kendi fizik profiline (güç, ağırlık, direksiyon açısı, drift kolaylığı),
 motor sesine ve tekerlek rigine (`Steer_FL/FR`, `Spin_FL/FR/RL/RR`) sahiptir.
 
-**Gerçek 3D modeller:** 15 aracın 13'ü gerçek GLB'dir. R35 PRO, Challenger ve
+**Gerçek 3D modeller:** 14 aracın 14'ü gerçek GLB'dir. AE86, R35 PRO, Challenger ve
 Civic modelleri Sketchfab'dan indirilip `scripts/build_sketchfab_cars.mjs` ile
 oyuna hazırlanır: ham model tek bir düğüm altında yüzlerce parça ve **tekerlek
 düğümü olmadan** gelir; script tekerlekleri geometriden bulur (tohum üçgenler →
 4 çeyrek küme), pivotlarını hesaplar, `Steer_*/Spin_*` rigini kurar, ölçeği gerçek
-araba boyuna çeker, dokuları küçültür ve geometriyi sadeleştirir. M2 Widebody ile
-AE-86 henüz GLB olarak riglenmediği için prosedürel gövdeyle çizilir (mağazada
-`🎨 SKETCHFAB` rozetiyle dürüstçe işaretlenir).
+araba boyuna çeker, dokuları küçültür ve geometriyi sadeleştirir. Model tekerlekleri
+ayrı düğüm olarak getiriyorsa (`Wheel1..4` gibi) pivot doğrudan o düğümden alınır.
 
 ### 💰 Ana menü, mağaza, para ve promo kodu
 
@@ -103,7 +105,7 @@ OYUN seçili modda başlar. Mağaza ayrıca oyun içinde `M`, garaj `E` tuşuyla
 | BMW M3 GT2 #92 | 🏁 GT2 | 3.100.000 ₺ |
 | Nissan Skyline GT-R R34 | 👑 EFSANE | 4.200.000 ₺ |
 | Toyota AE-86 Drift (Sketchfab) | 🇯🇵 JDM | 780.000 ₺ |
-| BMW M2 Widebody Drift (Sketchfab) | 🇩🇪 ALMAN | 3.900.000 ₺ |
+| Toyota AE86 Trueno (gerçek GLB) | 🇯🇵 JDM | 780.000 ₺ |
 | Nissan R35 PRO Drift (gerçek GLB) | 👑 EFSANE | 5.800.000 ₺ |
 | Dodge Challenger SRT Hellcat (gerçek GLB) | 🇺🇸 MUSCLE | 4.600.000 ₺ |
 | Honda Civic Si (gerçek GLB) | 🇯🇵 JDM | 620.000 ₺ |
@@ -186,6 +188,9 @@ tarafından otomatik doğrulanır.
 
 ## 📦 Sürüm geçmişi
 
+- **v1.8.1** — **AE86 Trueno gerçek GLB** olarak eklendi (4 ayrı tekerlek düğümü →
+  gerçek pivotlar), **BMW M2 Widebody katalogdan silindi**: artık 14 aracın
+  tamamı gerçek 3D modelle geliyor.
 - **v1.8.0** — **Gerçek 3D modeller**: Nissan R35 PRO Drift (AIMGAIN GT-R),
   **Dodge Challenger SRT Hellcat** ve **Honda Civic Si** artık prosedürel gövde
   değil, Sketchfab'dan indirilip oyunun tekerlek rigine göre hazırlanmış gerçek

@@ -1,6 +1,6 @@
 {
   "name": "hot-drift",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "private": true,
   "type": "module",
   "description": "HOT DRİFT — Three.js ile tek dosya 3D drift oyunu (10 araç, mağaza, ekonomi, itch.io uyumlu)",

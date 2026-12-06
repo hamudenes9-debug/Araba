@@ -328,22 +328,23 @@ function buildHtml(js) {
   check(api.wallet.money === STARTING_MONEY + 10_000_000 - 4_200_000, "Araç fiyatı cüzdandan düştü", `${api.wallet.money.toLocaleString("tr-TR")} ₺`);
   check(api.getCurrentCar().id === "r34", "Satın alınan araç aktif araç oldu", api.getCurrentCar().id);
 
-  // --- Yeni araçlar -------------------------------------------------------
-  // M2 + AE-86: Sketchfab modelleri henüz GLB olarak riglenmediği için
-  // prosedürel gövdeyle çiziliyor (dürüstçe "SKETCHFAB" rozetiyle).
-  for (const id of ["bmw_m2", "ae86"]) {
-    const car = CARS_CATALOG.find((c) => c.id === id);
-    check(!!car, `Katalogda yeni araç var: ${id}`, car?.name || "");
-    check(!!car?.procedural && !!car?.sketchfab, `${id}: Sketchfab kaynaklı prosedürel araç olarak işaretli`);
-    api.wallet.addMoney(car.price);
-    const bought = api.wallet.buy(id, car.price);
-    check(bought.ok, `${car.name} satın alınabiliyor`);
-    const ok = await api.selectCarByIndex(CARS_CATALOG.findIndex((c) => c.id === id), { silent: true });
-    check(ok && api.getCurrentCar().id === id, `${car.name} seçilip pistte kullanılabiliyor`, api.getCurrentCar().id);
-  }
+  // --- Katalogda 3D modeli olmayan araç yok (prosedürel gövde tamamen kalktı) ---
+  check(!CARS_CATALOG.some((c) => c.procedural || !c.file),
+    "Tüm araçların gerçek GLB modeli var (prosedürel gövde yok)",
+    CARS_CATALOG.filter((c) => c.procedural).map((c) => c.id).join(","));
+  check(!CARS_CATALOG.some((c) => c.id === "bmw_m2"),
+    "3D modeli olmadığı için BMW M2 Widebody katalogdan silindi");
 
-  // R35 PRO + Challenger + Civic: GERÇEK GLB (riglenmiş, public/models altında)
-  for (const id of ["gtr_r35", "challenger", "civic"]) {
+  // Her aracın GLB dosyası diskte var mı?
+  const missingModels = CARS_CATALOG.filter((c) => {
+    const glb = c.file.replace("./models/", "");
+    return !fs.existsSync(path.join("public", "models", glb));
+  });
+  check(missingModels.length === 0, "Her araç için model dosyası mevcut",
+    missingModels.map((c) => c.id + "→" + c.file).join(", "));
+
+  // R35 PRO + Challenger + Civic + AE86: GERÇEK GLB (riglenmiş, public/models altında)
+  for (const id of ["gtr_r35", "challenger", "civic", "ae86"]) {
     const car = CARS_CATALOG.find((c) => c.id === id);
     check(!!car, `Katalogda gerçek model var: ${id}`, car?.name || "");
     check(!car?.procedural, `${id}: gerçek GLB'den yükleniyor (prosedürel değil)`);
@@ -360,15 +361,15 @@ function buildHtml(js) {
   check(!CARS_CATALOG.some((c) => c.id === "aventador" || c.id === "porsche911" || /Lamborghini|Porsche/i.test(c.name)),
     "Lamborghini ve Porsche katalogdan kaldırıldı");
 
-  const m2 = CARS_CATALOG.find((c) => c.id === "bmw_m2");
   const ae86 = CARS_CATALOG.find((c) => c.id === "ae86");
   const r35 = CARS_CATALOG.find((c) => c.id === "gtr_r35");
-  check(m2.name.includes("M2") && m2.fallbackShape === "drift", "M2 Widebody drift gövdesiyle tanımlı", m2.name);
-  check(/AE-86/i.test(ae86.name) && ae86.fallbackShape === "retro", "AE-86 retro gövdesiyle tanımlı", ae86.name);
+  const civic = CARS_CATALOG.find((c) => c.id === "civic");
+  check(/AE-?86/i.test(ae86.name) && !ae86.procedural && ae86.file.endsWith("toyota_ae86_drift.glb"),
+    "AE86 Trueno gerçek GLB modeliyle tanımlı", ae86.file);
   check(/R35/.test(r35.name) && !r35.procedural && !!r35.file.endsWith(".glb"),
     "R35 PRO gerçek GLB modeliyle tanımlı", r35.file);
-  check(r35.price > m2.price && m2.price > ae86.price, "Fiyat sıralaması: AE-86 < M2 < R35",
-    `${ae86.price.toLocaleString("tr-TR")} < ${m2.price.toLocaleString("tr-TR")} < ${r35.price.toLocaleString("tr-TR")}`);
+  check(r35.price > ae86.price && ae86.price > civic.price, "Fiyat sıralaması: Civic < AE86 < R35",
+    `${civic.price.toLocaleString("tr-TR")} < ${ae86.price.toLocaleString("tr-TR")} < ${r35.price.toLocaleString("tr-TR")}`);
 
   // Kilitli araç seçilmeye çalışılırsa mağazaya yönlendirilir
   const lockedCar = CARS_CATALOG.find((c) => !api.wallet.owns(c.id));

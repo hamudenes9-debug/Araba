@@ -35,6 +35,7 @@ const ASSET_MAP = {
   "nissan_r35_pro_drift.glb": { id: "b64-r35-glb", type: "binary" },
   "dodge_challenger_srt.glb": { id: "b64-challenger-glb", type: "binary" },
   "honda_civic_si.glb": { id: "b64-civic-glb", type: "binary" },
+  "toyota_ae86_drift.glb": { id: "b64-ae86-glb", type: "binary" },
 };
 
 const DEFAULT_TIMEOUT_MS = 25000;
