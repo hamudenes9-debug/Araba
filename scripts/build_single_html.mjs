@@ -32,7 +32,7 @@ async function buildSingleHtml() {
   const cssText = fs.readFileSync(path.join(ROOT, "src", "style.css"), "utf8");
   const templateHtml = fs.readFileSync(path.join(ROOT, "src", "template.html"), "utf8");
 
-  console.log("2/3 Compressing & Base64-embedding 3D track, 4 cars & physics...");
+  console.log("2/3 Compressing & Base64-embedding 3D track, cars & physics...");
   const assetList = [
     ["b64-track-meta", "track_meta.json"],
     ["b64-cars-meta", "cars_meta.json"],
@@ -48,6 +48,9 @@ async function buildSingleHtml() {
     ["b64-240sx-glb", "nissan_240sx.glb"],
     ["b64-s14-glb", "nissan_s14.glb"],
     ["b64-bmw-glb", "bmw_m3_gt2.glb"],
+    ["b64-r35-glb", "nissan_r35_pro_drift.glb"],
+    ["b64-challenger-glb", "dodge_challenger_srt.glb"],
+    ["b64-civic-glb", "honda_civic_si.glb"],
   ];
 
   const embeddedTags = [];

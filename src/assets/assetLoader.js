@@ -32,6 +32,9 @@ const ASSET_MAP = {
   "nissan_240sx.glb": { id: "b64-240sx-glb", type: "binary" },
   "nissan_s14.glb": { id: "b64-s14-glb", type: "binary" },
   "bmw_m3_gt2.glb": { id: "b64-bmw-glb", type: "binary" },
+  "nissan_r35_pro_drift.glb": { id: "b64-r35-glb", type: "binary" },
+  "dodge_challenger_srt.glb": { id: "b64-challenger-glb", type: "binary" },
+  "honda_civic_si.glb": { id: "b64-civic-glb", type: "binary" },
 };
 
 const DEFAULT_TIMEOUT_MS = 25000;

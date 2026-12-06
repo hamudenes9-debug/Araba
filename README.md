@@ -47,7 +47,7 @@ el freni düğmesi bulunur. Sağ üstteki garaj düğmesiyle araç değiştirili
 
 ---
 
-## 🏎️ Araçlar (13)
+## 🏎️ Araçlar (15)
 
 1. **Nissan Skyline GT-R R34** — Brian'ın Fast & Furious R34'ü
 2. **2006 APR Lancer Evolution IX GSR** — Tokyo Drift (Sean)
@@ -61,10 +61,21 @@ el freni düğmesi bulunur. Sağ üstteki garaj düğmesiyle araç değiştirili
 10. **2009 BMW M3 GT2 #92**
 11. **BMW M2 Widebody Drift** — Sketchfab modeli: [Drifter Models✨](https://sketchfab.com/Golden-Models)
 12. **Toyota AE-86 Drift** — Sketchfab modeli: [BearInteractive](https://sketchfab.com/BearInteractiveAssets)
-13. **Nissan R35 PRO Drift** — Sketchfab modeli: [Drifter Models✨](https://sketchfab.com/Golden-Models)
+13. **Nissan R35 PRO Drift** — gerçek GLB: AIMGAIN GT-R R35 (Sketchfab)
+14. **Dodge Challenger SRT Hellcat** — gerçek GLB: 6.2L HEMI Super Stock (Sketchfab)
+15. **Honda Civic Si** — gerçek GLB: 1999 Civic Si (Sketchfab, Ddiaz Design)
 
 Her araç kendi fizik profiline (güç, ağırlık, direksiyon açısı, drift kolaylığı),
 motor sesine ve tekerlek rigine (`Steer_FL/FR`, `Spin_FL/FR/RL/RR`) sahiptir.
+
+**Gerçek 3D modeller:** 15 aracın 13'ü gerçek GLB'dir. R35 PRO, Challenger ve
+Civic modelleri Sketchfab'dan indirilip `scripts/build_sketchfab_cars.mjs` ile
+oyuna hazırlanır: ham model tek bir düğüm altında yüzlerce parça ve **tekerlek
+düğümü olmadan** gelir; script tekerlekleri geometriden bulur (tohum üçgenler →
+4 çeyrek küme), pivotlarını hesaplar, `Steer_*/Spin_*` rigini kurar, ölçeği gerçek
+araba boyuna çeker, dokuları küçültür ve geometriyi sadeleştirir. M2 Widebody ile
+AE-86 henüz GLB olarak riglenmediği için prosedürel gövdeyle çizilir (mağazada
+`🎨 SKETCHFAB` rozetiyle dürüstçe işaretlenir).
 
 ### 💰 Ana menü, mağaza, para ve promo kodu
 
@@ -93,7 +104,9 @@ OYUN seçili modda başlar. Mağaza ayrıca oyun içinde `M`, garaj `E` tuşuyla
 | Nissan Skyline GT-R R34 | 👑 EFSANE | 4.200.000 ₺ |
 | Toyota AE-86 Drift (Sketchfab) | 🇯🇵 JDM | 780.000 ₺ |
 | BMW M2 Widebody Drift (Sketchfab) | 🇩🇪 ALMAN | 3.900.000 ₺ |
-| Nissan R35 PRO Drift (Sketchfab) | 👑 EFSANE | 5.800.000 ₺ |
+| Nissan R35 PRO Drift (gerçek GLB) | 👑 EFSANE | 5.800.000 ₺ |
+| Dodge Challenger SRT Hellcat (gerçek GLB) | 🇺🇸 MUSCLE | 4.600.000 ₺ |
+| Honda Civic Si (gerçek GLB) | 🇯🇵 JDM | 620.000 ₺ |
 
 - **Para kazanma:** drift puanı 1:1 ₺ olarak cüzdana yazılır (her 5.000 ₺'de bir diske kaydedilir).
 - **Başlangıç:** 15.000 ₺ + hediye Doğan SLX.
@@ -173,6 +186,13 @@ tarafından otomatik doğrulanır.
 
 ## 📦 Sürüm geçmişi
 
+- **v1.8.0** — **Gerçek 3D modeller**: Nissan R35 PRO Drift (AIMGAIN GT-R),
+  **Dodge Challenger SRT Hellcat** ve **Honda Civic Si** artık prosedürel gövde
+  değil, Sketchfab'dan indirilip oyunun tekerlek rigine göre hazırlanmış gerçek
+  GLB'ler. `scripts/build_sketchfab_cars.mjs` (geometriden tekerlek tespiti +
+  pivot + rig + ölçek + doku/geometri optimizasyonu), `scripts/inspect_glb.mjs`
+  ve `scripts/render_car.mjs` (model QA render'ı) eklendi. Tek dosya derlemesi
+  3 yeni modeli de gömüyor (21.5 MB).
 - **v1.7.0** — **BMW M2 Widebody Drift**, **Toyota AE-86 Drift** ve
   **Nissan R35 PRO Drift** eklendi (prosedürel gövdeler); Lamborghini ve Porsche
   kaldırıldı.

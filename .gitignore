@@ -4,3 +4,7 @@ public/
 .venv/
 .DS_Store
 Unselected files/
+
+# Ham (rig'lenmemiş) model kaynakları: scripts/build_sketchfab_cars.mjs ile
+# işlenip assets_src/models + public/models altına yazılır; ham kopyalar depoda tutulmaz.
+assets_src/sketchfab/

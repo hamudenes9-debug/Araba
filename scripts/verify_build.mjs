@@ -3,7 +3,8 @@
  *
  * Gerçekten gönderilen iki dosyayı da denetler:
  *   • index.html      → varlıklar gömülü DEĞİL, ./models/ üzerinden yükleniyor
- *   • HOT_DRIFT.html  → 14 varlık gömülü, <meta hot-drift-assets=embedded>,
+ *   • HOT_DRIFT.html  → tüm varlıklar (pist + 13 araç + fizik) gömülü,
+ *     <meta hot-drift-assets=embedded>,
  *                       JS bundle'ı gömülü varlıklardan ÖNCE geliyor
  * Ayrıca yükleme ekranı DOM parçalarının ve kaçış yollarının var olduğunu doğrular.
  */
@@ -27,7 +28,8 @@ check(scriptOffset > 0 && firstAssetOffset > scriptOffset,
   `script@${scriptOffset} < assets@${firstAssetOffset}`);
 
 const tags = [...single.matchAll(/<script type="text\/plain" id="(b64-[a-z0-9-]+)">/g)].map((m) => m[1]);
-check(tags.length === 14, "14 varlık gömülü", `${tags.length} adet`);
+const EXPECTED_ASSETS = 17; // pist(glb/meta/physics) + cars_meta + 13 araç GLB
+check(tags.length === EXPECTED_ASSETS, `${EXPECTED_ASSETS} varlık gömülü`, `${tags.length} adet`);
 
 const metaOk = /<meta name="hot-drift-assets" content="embedded"\s*\/?>/.test(single);
 check(metaOk, 'Gömülü mod işareti (<meta name="hot-drift-assets" content="embedded">) var');
@@ -48,7 +50,9 @@ check(!/<body class="[^"]*menu-open/.test(single.replace(/<body class="mode-pc m
 // --- Boyut raporu ---
 const rawMb = single.length / 1e6;
 const gzMb = zlib.gzipSync(Buffer.from(single), { level: 9 }).length / 1e6;
-check(rawMb < 20, "Tek dosya boyutu < 20 MB", `${rawMb.toFixed(2)} MB (gzip ${gzMb.toFixed(2)} MB)`);
+// 3 yeni gerçek GLB (R35 + Challenger + Civic) tek dosyaya ~8 MB ekliyor;
+// itch.io tek dosya sınırı için üst sınır 32 MB.
+check(rawMb < 32, "Tek dosya boyutu < 32 MB", `${rawMb.toFixed(2)} MB (gzip ${gzMb.toFixed(2)} MB)`);
 
 // --- Gömülü varlıklar gerçekten çözülebiliyor mu? ---
 let decoded = 0;
@@ -58,7 +62,7 @@ for (const m of single.matchAll(/<script type="text\/plain" id="b64-[a-z0-9-]+">
     if (buf.length > 16) decoded++;
   } catch { /* bozuk */ }
 }
-check(decoded === 14, "Gömülü 14 varlığın tamamı gzip+base64 çözülebiliyor", `${decoded}/14`);
+check(decoded === EXPECTED_ASSETS, `Gömülü ${EXPECTED_ASSETS} varlığın tamamı gzip+base64 çözülebiliyor`, `${decoded}/${EXPECTED_ASSETS}`);
 
 console.log(fail ? `\n${fail} kontrol başarısız!` : "\nDerleme doğrulandı: yükleme takılması riski yok.");
 process.exit(fail ? 1 : 0);
