@@ -1225,26 +1225,36 @@ const chunks = new ChunkSystem({
 
 // Lastik izi / duman tamponları da chunk sınırında temizlenir: oyuncu bir
 // kareden çıkınca eski izler artık çizilmiyor, GPU'da birikmiyor.
+// Temizlik arası en az 1.2 sn: uzun düzlükte saniyede 2 kare geçiliyor,
+// her geçişte tüm tamponu silmek kare atlamasına yol açıyordu.
 const skidBuffer = new ChunkedEffectBuffer({
   maxEntries: 900,
-  // Oyuncu yeni bir kareye geçti → önceki karenin izleri/dumanı temizlenir
-  onReset: () => { try { vfx?.clearChunkEffects({ smoke: true }); } catch {} },
+  minIntervalMs: 1200,
+  onReset: () => {
+    // Duman sprite'ları zaten ömürleriyle sönüyor; burada sadece lastik izi
+    // tamponunu sıfırlıyoruz (vertex dizisi) — daha ucuz ve göze batmıyor.
+    try { vfx?.clearChunkEffects({ smoke: false }); } catch {}
+  },
 });
 chunks.onActiveChunkChange = (key) => {
-  const reset = skidBuffer.sync(key);
+  const reset = skidBuffer.sync(key, Date.now());
   if (reset) chunkStats.skips++;
+  else chunkStats.skipped = skidBuffer.skipped;
 };
-const chunkStats = { skips: 0, applied: 0 };
+const chunkStats = { skips: 0, assigned: 0, pinned: 0, meshes: 0, triangles: 0 };
 
 /** Sahnedeki pist/dekor nesnelerini chunk'lara dağıtır (bir kez, boot'ta). */
 function buildChunksFromTrack(trackRoot) {
   try {
-    const assigned = chunks.buildFromScene([trackRoot], { skipLargerThan: 180, detailSize: 6 });
+    const res = chunks.buildFromScene([trackRoot], { detailSize: 6 });
     chunks.recount();
-    chunkStats.assigned = assigned;
+    chunkStats.assigned = res.assigned;
+    chunkStats.pinned = res.pinned;
+    chunkStats.meshes = chunks.stats.meshes;
+    chunkStats.triangles = chunks.stats.triangles;
     // İlk LOD dağıtımını hemen uygula (menüdeyken de doğru olsun)
     chunks.update(1, physics?.x ?? 0, physics?.z ?? 0);
-    return assigned;
+    return res.assigned;
   } catch (err) {
     console.warn("[HOT DRİFT] Chunk sistemi kurulamadı, tam detay devam.", err);
     return 0;
@@ -2494,7 +2504,24 @@ async function bootApplication({ safeMode = false } = {}) {
       online: () => online,
       remoteCarIds: () => [...remoteCars.keys()],
       cruise: () => ({ solo: cruiseSolo, open: cruiseUiOpen, chat: online ? online.chat.length : 0 }),
-      chunkReport: () => ({ ...chunks.report(), assigned: chunkStats.assigned || 0, resets: chunkStats.skips }),
+      chunkReport: () => ({
+        ...chunks.report(),
+        assigned: chunkStats.assigned || 0,
+        pinned: chunkStats.pinned || 0,
+        resets: chunkStats.skips,
+        trackMeshVisible: trackRoot ? trackRoot.children.filter((c) => c.isMesh && c.visible).length : 0,
+      }),
+      /** HARİTA SAĞLIĞI: pistteki her noktadan pist görünür mü? (regresyon testi) */
+      mapHealthAt: (points) => {
+        const out = [];
+        for (const [x, z] of points) {
+          chunks.update(999, x, z);
+          out.push({ x, z, visible: chunks.stats.visible, culled: chunks.stats.culled, activeKey: chunks.activeKey });
+        }
+        // gerçek konuma geri dön
+        chunks.update(999, physics?.x ?? 0, physics?.z ?? 0);
+        return out;
+      },
       perfReport: () => perf.report(),
       qualityReport: () => ({ level: autoQuality.level, label: autoQuality.label, pixelRatio: renderer.getPixelRatio(), shadows: !!renderer.shadowMap.enabled && !!sunLight.castShadow, cullRadius: chunks.cullRadius, lodRadius: chunks.lodRadius }),
       perfReset: () => perf.reset(),

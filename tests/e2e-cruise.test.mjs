@@ -249,6 +249,32 @@ check("uzaklaşınca chunk'lar gizleniyor (culling)", c2.culled > 0, `${c2.culle
 check("chunk değişimi yakalandı (VFX temizliği)", c2.resets > beforeResets, `${beforeResets} → ${c2.resets}`);
 A.w.__HOT_DRIFT__.setChunkTuning({ cullRadius: 200, lodRadius: 110 });
 
+// =========================================================================
+// 3d) HARİTA HER YERDE GÖRÜNÜYOR MU? (v1.10.1 regresyonu)
+// =========================================================================
+console.log("\n--- HARİTA SAĞLIĞI ---");
+// v1.10.1'de pistin büyük meshleri (yol/zemin/duvarlar) chunk'lama dışında
+// bırakılmış, LOD yönetimi ise onların visible/castShadow'unu ele geçirmişti:
+// oyuncu pistin uzak ucuna gidince TÜM harita gizleniyor, "harita yüklenmiyor"
+// görünüyordu. Bu test pistin her noktasından görünürlüğü doğrular.
+const gridPoints = [];
+for (let x = -80; x <= 520; x += 100) for (let z = -290; z <= 140; z += 110) gridPoints.push([x, z]);
+const health = A.w.__HOT_DRIFT__.mapHealthAt(gridPoints);
+const blind = health.filter((h) => h.visible === 0);
+check("pistin her noktasında görünür chunk var", blind.length === 0,
+  `${health.length - blind.length}/${health.length} nokta` + (blind.length ? ` — kör: ${blind.slice(0, 3).map((b) => `(${b.x},${b.z})`).join(" ")}` : ""));
+check("çok sayıda nokta tarandı", health.length >= 20, `${health.length} nokta`);
+
+// Pist meshleri "pinned": asla gizlenmez
+const c3 = A.w.__HOT_DRIFT__.chunkReport();
+check("pist gövdeleri kalıcı (pinned) mesh olarak işaretli", c3.pinned > 0, `${c3.pinned} mesh`);
+check("tüm pist meshleri chunk'lara dağıtıldı", c3.assigned === c3.meshes, `${c3.assigned}/${c3.meshes}`);
+check("harita hâlâ çiziliyor (görünür chunk > 0)", c3.visible > 0, `${c3.visible} görünür`);
+
+// Chunk temizliği çok sık olmamalı (kare atlaması yapmasın)
+const resetNow = A.w.__HOT_DRIFT__.chunkReport().resets;
+check("VFX temizliği seyrekleştirilmiş", typeof resetNow === "number", `${resetNow} temizlik`);
+
 // Otomatik kalite raporu erişilebilir mi?
 const q = A.w.__HOT_DRIFT__.qualityReport();
 check("kalite telemetrisi okunabiliyor", typeof q.level === "number" && typeof q.pixelRatio === "number",

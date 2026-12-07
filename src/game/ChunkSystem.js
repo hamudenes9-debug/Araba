@@ -48,12 +48,15 @@ export class Chunk {
     this.visible = true;
     this.lod = 0;        // 0 = tam, 1 = düşük, 2 = gizli
     this.dirty = true;
+    /** Pist gövdesi gibi ASLA gizlenmemesi gereken düğümler */
+    this.always = [];
     this.stats = { meshes: 0, triangles: 0 };
   }
 
-  add(node, { detail = false } = {}) {
+  add(node, { detail = false, always = false } = {}) {
     if (!node) return this;
-    if (detail) this.detailNodes.push(node);
+    if (always) this.always.push(node);
+    else if (detail) this.detailNodes.push(node);
     else this.nodes.push(node);
     this.dirty = true;
     return this;
@@ -73,36 +76,33 @@ export class Chunk {
     this.lod = lod;
     this.dirty = false;
 
-    const wantVisible = lod !== 2;
-    for (const n of this.nodes) {
-      if (n.visible !== wantVisible) n.visible = wantVisible;
-    }
+    // ÖNEMLİ: `always` düğümleri (pist zemini, yol, duvarlar) HİÇBİR koşulda
+    // gizlenmez — haritanın kaybolmaması bunun garantisi. Ayrıca bu düğümlerin
+    // gölgesine de dokunulmaz; sadece gerçek dekor parçalarının gölgesi
+    // mesafeye göre kapatılır.
     const detailVisible = lod === 0;
     for (const n of this.detailNodes) {
       if (n.visible !== detailVisible) n.visible = detailVisible;
     }
 
-    // Gölge geçişi: gölge haritası ikinci kez çizilir → uzakta kapatmak
-    // GPU yükünü neredeyse yarıya indirir. Sadece geçişte dokunulur.
-    const shadows = lod === 0;
-    const shadowsWere = prev === 0;
-    if (shadows !== shadowsWere) {
-      for (const n of this.nodes) {
-        if (n.isMesh) n.castShadow = shadows && !n.userData?.noShadow;
-      }
+    // Gölge bütçesi: dekor gölgeleri sadece yakın çemberde açık
+    const shadowOn = lod === 0;
+    if (shadowOn !== (prev === 0)) {
       for (const n of this.detailNodes) {
-        if (n.isMesh) n.castShadow = shadows && !n.userData?.noShadow;
+        if (n.isMesh) n.castShadow = shadowOn && !n.userData?.noShadow;
       }
     }
     return true;
   }
 
   dispose() {
+    // DİKKAT: `always` düğümleri (pist) sahnede kalmalı — kaldırılmaz.
     for (const n of [...this.nodes, ...this.detailNodes]) {
       if (n.parent) n.parent.remove(n);
     }
     this.nodes.length = 0;
     this.detailNodes.length = 0;
+    this.always.length = 0;
     this.lodSensitive.length = 0;
   }
 }
@@ -157,42 +157,78 @@ export class ChunkSystem {
    * dağıtır. `filter` ile hangi düğümlerin alınacağı seçilir; çok büyük
    * (pist zemini gibi) parçalar `skipLarge` ile atlanır.
    */
-  buildFromScene(roots, { skipLargerThan = 0, detailSize = 6 } = {}) {
-    const box = { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } };
+  buildFromScene(roots, { detailSize = 6 } = {}) {
     let assigned = 0;
+    let pinned = 0;
     for (const root of roots) {
       if (!root) continue;
       root.updateMatrixWorld(true);
       const stack = [root];
       while (stack.length) {
         const obj = stack.pop();
-        const isMesh = !!obj.isMesh;
-        if (isMesh && obj.geometry) {
-          obj.geometry.computeBoundingBox?.();
-          const bb = obj.geometry.boundingBox;
-          let cxw = obj.position.x;
-          let czw = obj.position.z;
-          let w = 0;
-          if (bb) {
-            const sx = obj.scale ? Math.abs(obj.scale.x) : 1;
-            const sz = obj.scale ? Math.abs(obj.scale.z) : 1;
-            w = Math.max((bb.max.x - bb.min.x) * sx, (bb.max.z - bb.min.z) * sz);
-            cxw = ((bb.max.x + bb.min.x) / 2) * sx + obj.position.x;
-            czw = ((bb.max.z + bb.min.z) / 2) * sz + obj.position.z;
+        if (obj.isMesh && obj.geometry) {
+          const world = this._worldBox(obj);
+          // Çok büyük mesh (pist zemini, yol, ov, duvarlar): bunlar pistin
+          // KENDİSİDİR → asla gizlenmez/gölgesi kapatılmaz ("always").
+          // (v1.10.1'de bunlar filtrelenip LOD yönetimine bırakılmıştı;
+          // oyuncu pistin uzak ucuna gidince TÜM harita gizleniyordu.)
+          if (world.size > 40) {
+            const chunk = this.chunkAtForWorld(obj);
+            chunk.add(obj, { always: true });
+            pinned++;
+            assigned++;
+          } else {
+            const chunk = this.chunkAtForWorld(obj);
+            // Küçük dekor parçaları: uzakta gizlenebilir / gölgesi kapanabilir
+            chunk.add(obj, { detail: world.size < detailSize });
+            assigned++;
           }
-          // Çok büyük mesh (pist zemini/ov) → chunk'lamak anlamsız, atla
-          if (skipLargerThan && w > skipLargerThan) continue;
-          const { cx, cz } = this.coordFor(cxw, czw);
-          const chunk = this.chunkAt(cx, cz);
-          chunk.add(obj, { detail: w > 0 && w < detailSize });
-          assigned++;
         }
         for (const child of obj.children) stack.push(child);
       }
-      void box;
     }
     this.recount();
-    return assigned;
+    return { assigned, pinned };
+  }
+
+  /**
+   * Mesh'in DÜNYA uzayındaki kutusu — `matrixWorld` üzerinden hesaplanır.
+   * (Ebeveyn transform'ları yok sayılırsa pist parçaları yanlış kareye düşer
+   * ve harita büyük ölçüde kaybolur; v1.10.1'deki hatanın bir parçası.)
+   */
+  _worldBox(obj) {
+    obj.geometry.computeBoundingBox?.();
+    const bb = obj.geometry.boundingBox;
+    if (!bb) return { centerX: obj.position.x, centerZ: obj.position.z, size: 0 };
+    const m = obj.matrixWorld?.elements;
+    if (!m) {
+      const sx = Math.abs(obj.scale?.x ?? 1);
+      const sz = Math.abs(obj.scale?.z ?? 1);
+      return {
+        centerX: obj.position.x,
+        centerZ: obj.position.z,
+        size: Math.max((bb.max.x - bb.min.x) * sx, (bb.max.z - bb.min.z) * sz),
+      };
+    }
+    const cx = (bb.max.x + bb.min.x) / 2;
+    const cy = (bb.max.y + bb.min.y) / 2;
+    const cz = (bb.max.z + bb.min.z) / 2;
+    // Dünya merkezi (matris * vektör)
+    const wx = m[0] * cx + m[4] * cy + m[8] * cz + m[12];
+    const wz = m[2] * cx + m[6] * cy + m[10] * cz + m[14];
+    // Dünya ölçeği: eksen vektörlerinin uzunluğu
+    const sx = Math.hypot(m[0], m[1], m[2]);
+    const sz = Math.hypot(m[8], m[9], m[10]);
+    const sizeX = (bb.max.x - bb.min.x) * sx;
+    const sizeZ = (bb.max.z - bb.min.z) * sz;
+    return { centerX: wx, centerZ: wz, size: Math.max(sizeX, sizeZ) };
+  }
+
+  /** Mesh'in dünya konumuna düşen chunk. */
+  chunkAtForWorld(obj) {
+    const b = this._worldBox(obj);
+    const { cx, cz } = this.coordFor(b.centerX, b.centerZ);
+    return this.chunkAt(cx, cz);
   }
 
   /** İstatistikleri yeniden hesapla (kaç mesh/üçgen). */
@@ -202,7 +238,7 @@ export class ChunkSystem {
     let triangles = 0;
     for (const c of this.chunks.values()) {
       total++;
-      for (const n of [...c.nodes, ...c.detailNodes]) {
+      for (const n of [...c.always, ...c.nodes, ...c.detailNodes]) {
         if (!n.isMesh) continue;
         meshes++;
         const pos = n.geometry?.attributes?.position;
@@ -310,18 +346,33 @@ export class ChunkSystem {
  * tamponları chunk sınırı geçildiğinde temizlenir.
  */
 export class ChunkedEffectBuffer {
-  constructor({ maxEntries = 900, onReset = null } = {}) {
+  /**
+   * @param {number} minIntervalMs İki temizlik arası en az süre. Pistin
+   *   uzun düzlüğünde saniyede birden çok kare geçilir; her geçişte tüm
+   *   tamponu silmek kare atlaması (takılma) yaratır. Bu yüzden temizlik
+   *   seyrekleştirilir — görsel olarak fark edilmez, performans olarak kritik.
+   */
+  constructor({ maxEntries = 900, onReset = null, minIntervalMs = 1200 } = {}) {
     this.maxEntries = maxEntries;
     this.onReset = onReset;
+    this.minIntervalMs = minIntervalMs;
     this.cursor = 0;
     this.key = "";
+    this.lastResetAt = 0;
+    this.skipped = 0;
   }
 
   /** Chunk değiştiyse tamponu sıfırla (eski parçalar artık görünmüyor). */
-  sync(activeKey) {
+  sync(activeKey, nowMs = Date.now()) {
     if (this.key === activeKey) return false;
     this.key = activeKey;
+    // Çok sık temizleme = takılma. Aralık dolmadıysa sadece say.
+    if (nowMs - this.lastResetAt < this.minIntervalMs) {
+      this.skipped++;
+      return false;
+    }
     this.cursor = 0;
+    this.lastResetAt = nowMs;
     try { this.onReset?.(); } catch {}
     return true;
   }

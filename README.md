@@ -158,9 +158,14 @@ oyuncunun çevresindeki kareler çizilir:
 | **> 200 m** | Hiç çizilmez (`visible = false` → çizim çağrısı yok) |
 
 Konum kontrolü saniyede 6 kez yapılır (kare başına değil), LOD sadece kare
-değiştiğinde uygulanır — ölçülen maliyet **~0.04 ms**. Oyuncu bir kareden
-çıktığında o karenin **lastik izleri ve dumanı temizlenir**, böylece GPU'da
-parça birikmez.
+değiştiğinde uygulanır — ölçülen maliyet **~0.05 ms**. Oyuncu bir kareden
+çıktığında o karenin **lastik izleri temizlenir** (en fazla 1.2 sn'de bir —
+sık temizlik kare atlaması yapıyordu), böylece GPU'da parça birikmez.
+
+> **Önemli:** Pist gövdesi (yol, zemin, duvarlar — 40 m'den büyük her mesh)
+> **pinned** işaretlidir ve **hiçbir koşulda gizlenmez**; mesafe culling'i
+> yalnızca dekor parçalarına uygulanır. Böylece harita hangi noktada olursanız
+> olun görünür kalır (28 noktalık ızgara taramasıyla test edilir).
 
 **Otomatik kalite:** FPS 2 saniye boyunca 40'ın altında kalırsa oyun kendini
 kademeli hafifletir — ① piksel oranı 1×, ② gölgeler kapalı, ③ dar görüş
@@ -264,6 +269,17 @@ tarafından otomatik doğrulanır.
 
 ## 📦 Sürüm geçmişi
 
+- **v1.10.2** — **"Harita yüklenmiyor" düzeltildi** (v1.10.1 regresyonu).
+  Chunk sistemi pistin büyük meshlerini (yol/zemin/duvar) "chunk'lamak anlamsız"
+  diye filtreliyor, ama LOD yönetimi yine de onların `visible`/`castShadow`
+  değerlerini ele geçiriyordu: oyuncu pistin uzak ucuna gittiğinde **tüm harita**
+  gizleniyordu (`x=260` → 4/4 chunk gizli). Düzeltme: pist gövdeleri artık
+  **pinned** — hiçbir koşulda gizlenmez, gölgesine dokunulmaz; mesafe culling'i
+  yalnızca dekor parçalarına uygulanır. Ayrıca dünya kutusu hesabı
+  `matrixWorld` üzerinden yapılıyor (ebeveyn transform'ları) → 4 chunk yerine
+  **39 chunk**, 138 pinned pist mesh'i. VFX temizliği 1.2 sn ile
+  seyrekleştirildi (kare atlaması yapmasın). Yeni test: pistte 28 noktalık
+  ızgara taraması → **her noktada pist görünür**.
 - **v1.10.1** — **TAKIL modu kasması** ve **rakip arabaların görünmemesi**
   düzeltildi. Rakip araç hatası: host, misafirin konum paketini iç içe
   (`{pos:{pos:{x,z}}}`) saklıyordu → istemcide `x/z` undefined olup araba
