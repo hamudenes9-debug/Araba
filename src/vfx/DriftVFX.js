@@ -122,6 +122,31 @@ export class DriftVFX {
     this.prevTireWorld.RR = null;
   }
 
+  /**
+   * CHUNK: oyuncu bir chunk'tan çıktığında eski lastik izlerini ve dumanı
+   * temizler. Böylece çizilen parça sayısı sabit kalır (GPU'da birikmez),
+   * uzakta kalan izler için vertex işlenmez.
+   */
+  clearChunkEffects({ smoke = true } = {}) {
+    this.skidQuadCursor = 0;
+    const attr = this.skidGeom?.attributes?.position;
+    if (attr) {
+      attr.array.fill(0);
+      attr.needsUpdate = true;
+    }
+    // Duman sprite'larını geri dönüşüme al
+    if (smoke && this.smokePool) {
+      for (const p of this.smokePool) {
+        p.age = 99;
+        if (p.sprite) {
+          p.sprite.visible = false;
+          if (p.sprite.material) p.sprite.material.opacity = 0;
+        }
+      }
+    }
+    this.resetSkidHistory();
+  }
+
   _spawnSmoke(x, y, z, vx, vz, intensity) {
     const p = this.smokePool[this.smokeIdx];
     this.smokeIdx = (this.smokeIdx + 1) % this.smokePool.length;

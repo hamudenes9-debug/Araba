@@ -408,10 +408,14 @@ export class OnlineRace {
           break;
         case "pos":
         case "state": {
-          // Misafir konum paketi → kaydet + diğer misafirlere dağıt (röle)
-          if (msg.id && msg.pos) {
-            this.remotes.set(msg.id, { pos: { ...msg.pos, id: msg.id }, last: Date.now() });
-            this._relay({ t: "pos", id: msg.id, ...msg.pos }, conn);
+          // Misafir konum paketi → kaydet + diğer misafirlere dağıt (rôle).
+          // Format HER ZAMAN düz olmalı: { t:"pos", id, x, y, z, h, car }
+          // (iç içe {pos:{...}} kaydedilirse istemcide x/z undefined olur ve
+          // araba (0,0,0)'a düşer — görünmez olur.)
+          const flat = this._flattenPos(msg);
+          if (flat) {
+            this.remotes.set(flat.id, { pos: flat, last: Date.now() });
+            this._relay({ ...flat, t: "pos" }, conn);
           }
           break;
         }
@@ -448,9 +452,11 @@ export class OnlineRace {
             this._push();
           }
           break;
-        case "pos":
-          if (msg.id !== this.localId) this.remotes.set(msg.id, { pos: msg, last: Date.now() });
+        case "pos": {
+          const flat = this._flattenPos(msg);
+          if (flat && flat.id !== this.localId) this.remotes.set(flat.id, { pos: flat, last: Date.now() });
           break;
+        }
         case "chat":
           this._pushChat({
             seq: ++this.chatSeq,
@@ -476,6 +482,29 @@ export class OnlineRace {
           break;
       }
     }
+  }
+
+  /**
+   * Konum paketini tek biçime indirger. Hem düz ({id,x,z}) hem iç içe
+   * ({id,pos:{x,z}}) paketleri kabul eder — eski/yeni istemciler karışık
+   * sürümlerde birbirini görebilsin diye.
+   */
+  _flattenPos(msg) {
+    if (!msg) return null;
+    const src = msg.pos && typeof msg.pos === "object" ? msg.pos : msg;
+    const id = msg.id || src.id;
+    if (!id) return null;
+    const x = Number(src.x);
+    const z = Number(src.z);
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
+    return {
+      id,
+      x,
+      y: Number.isFinite(Number(src.y)) ? Number(src.y) : 0,
+      z,
+      h: Number.isFinite(Number(src.h)) ? Number(src.h) : 0,
+      car: src.car || null,
+    };
   }
 
   /** Host: kendi konumunu tüm misafirlere dağıt. */

@@ -146,6 +146,27 @@ mesajların **mor**, arkadaşlarınınki **camgöbeği** görünür, saat damgas
 Sohbet P2P gider (PeerJS), sunucuda hiçbir şey saklanmaz; `temizle` ile
 temizlenir. Takıl modunda **geri sayım, süre, skor yoktur** — sadece sürüş.
 
+## ⚡ Performans: chunk sistemi ve otomatik kalite
+
+Dünya sabit karelere (**chunk**, 60×60 m) bölünür ve her karede sadece
+oyuncunun çevresindeki kareler çizilir:
+
+| Mesafe | Ne olur |
+| --- | --- |
+| **0 – 110 m** | Tam detay: gölge açık, küçük parçalar görünür |
+| **110 – 200 m** | Düşük detay: küçük parçalar **ve gölge** kapalı (gölge haritası ikinci geçiş yapmaz) |
+| **> 200 m** | Hiç çizilmez (`visible = false` → çizim çağrısı yok) |
+
+Konum kontrolü saniyede 6 kez yapılır (kare başına değil), LOD sadece kare
+değiştiğinde uygulanır — ölçülen maliyet **~0.04 ms**. Oyuncu bir kareden
+çıktığında o karenin **lastik izleri ve dumanı temizlenir**, böylece GPU'da
+parça birikmez.
+
+**Otomatik kalite:** FPS 2 saniye boyunca 40'ın altında kalırsa oyun kendini
+kademeli hafifletir — ① piksel oranı 1×, ② gölgeler kapalı, ③ dar görüş
+(110 m). Ekranda `⚡ KALİTE DÜŞÜRÜLDÜ` bildirimi çıkar. Mobil cihazlarda
+başlangıçta zaten daha düşük bütçe kullanılır (piksel 1.5×, gölge 1024²).
+
 ## 🌗 Gündüz / gece döngüsü
 
 Oyun içi saat kendiliğinden akar: **tam tur 4 dakika** (gece → şafak → gündüz →
@@ -208,7 +229,7 @@ tests/
   online.test.mjs            Oda kur/katıl/rastgele, hazır, geri sayım, sıralama (mock PeerJS)
   ui-online.test.mjs         Online DOM/CSS/kablolama kontrolü
   e2e-online.test.mjs        İki gerçek oyun penceresi: oda → katıl → araç → geri sayım → yarış
-  e2e-cruise.test.mjs        Takıl modu + sohbet (iki pencere) + gündüz/gece döngüsü
+  e2e-cruise.test.mjs        Takıl modu + sohbet (iki pencere) + gündüz/gece + chunk/kalite
   boot.test.mjs              Yükleme akışı: mutlu yol, bozuk GLB, eski tarayıcı, offline
   shipped.test.mjs           Dağıtılan dosyaların duman testi
 ```
@@ -243,6 +264,15 @@ tarafından otomatik doğrulanır.
 
 ## 📦 Sürüm geçmişi
 
+- **v1.10.1** — **TAKIL modu kasması** ve **rakip arabaların görünmemesi**
+  düzeltildi. Rakip araç hatası: host, misafirin konum paketini iç içe
+  (`{pos:{pos:{x,z}}}`) saklıyordu → istemcide `x/z` undefined olup araba
+  **(0,0,0)** noktasına düşüyor, yani pistin dışında kalıyordu. Artık her iki
+  biçim de tek düz forma normalize ediliyor (`_flattenPos`). Performans:
+  **chunk sistemi** (60 m kareler, 110 m tam / 200 m düşük detay / dışı hiç
+  çizilmez, saniyede 6 kontrol, ölçülen maliyet 0.04 ms), chunk sınırında
+  lastik izi + duman temizliği, mobilde 1024² gölge ve 1.5× piksel tavanı ve
+  **otomatik kalite düşürme** (düşük FPS'te piksel → gölge → dar görüş).
 - **v1.10.0** — **🅿️ TAKIL MODU** ve **🌗 GÜNDÜZ/GECE DÖNGÜSÜ**. Takıl modu:
   ana menüde `🅿️ TAKIL` → tek başına serbest sürüş, `🤝 BULUŞMA AÇ` ile
   5 karakterlik oda (kod paylaş) ya da kodla katıl. Takıl modunda **geri sayım,

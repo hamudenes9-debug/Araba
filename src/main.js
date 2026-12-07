@@ -18,6 +18,7 @@ import { Wallet, STARTER_CAR_ID } from "./game/Economy.js";
 import { OnlineRace } from "./network/OnlineRace.js";
 import { medalFor, shortScore, RACE } from "./network/RaceCore.js";
 import { buildFallbackCarModel, proceduralWheels } from "./game/ProceduralCar.js";
+import { ChunkSystem, ChunkedEffectBuffer } from "./game/ChunkSystem.js";
 import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.js";
 
 // --- Dayanıklı Varlık Yükleyici (gömülü + ağ + zaman aşımı) ---
@@ -37,6 +38,17 @@ async function loadBinaryAsset(urlPath) {
 
 async function loadJsonAsset(urlPath) {
   return loadJson(assetName(urlPath));
+}
+
+/** Kaba mobil algılama: gölge/AA/piksel oranı bütçesini buna göre ayarlıyoruz. */
+function isMobileDevice() {
+  try {
+    const ua = String(navigator?.userAgent || "");
+    const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)")?.matches;
+    return /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(ua) || (coarse && Math.min(screen?.width || 9999, screen?.height || 9999) < 820);
+  } catch {
+    return false;
+  }
 }
 
 // Sağlam mod: ağır grafik özelliklerini kapatır (gölge, IBL, antialias vb.).
@@ -203,7 +215,8 @@ try {
   throw err;
 }
 
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+// Piksel oranı: mobilde 3x ekran = 9× fragment yükü → 1.5 ile sınırla.
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileDevice() ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
@@ -361,7 +374,9 @@ scene.add(hemiLight);
 const sunLight = new THREE.DirectionalLight(0xfff4e0, 2.25);
 sunLight.position.set(80, 120, -60);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(2048, 2048);
+// Gölge haritası: mobilde 1024 (bellek + her karede ikinci geçiş maliyeti),
+// PC'de 2048. Sağlam modda gölge zaten tamamen kapalı.
+sunLight.shadow.mapSize.set(isMobileDevice() ? 1024 : 2048, isMobileDevice() ? 1024 : 2048);
 sunLight.shadow.camera.near = 10;
 sunLight.shadow.camera.far = 280;
 const dShadow = 52;
@@ -991,6 +1006,91 @@ onlineEl.btnStart?.addEventListener("click", () => {
 const sound = new SoundEngine();
 
 let uiClockAccum = 0;
+
+/** Kare başına JS/çizim süresi ölçümü (telemetri — oyun mantığını etkilemez). */
+const perf = {
+  frames: 0,
+  sum: 0,
+  max: 0,
+  window: [],
+  sample(ms) {
+    this.frames++;
+    this.sum += ms;
+    if (ms > this.max) this.max = ms;
+    this.window.push(ms);
+    if (this.window.length > 240) this.window.shift();
+  },
+  report() {
+    const w = this.window;
+    if (!w.length) return { frames: 0, avg: 0, p95: 0, max: 0, fps: 0 };
+    const sorted = [...w].sort((a, b) => a - b);
+    const avg = w.reduce((a, b) => a + b, 0) / w.length;
+    return {
+      frames: this.frames,
+      avg: Number(avg.toFixed(2)),
+      p95: Number(sorted[Math.floor(sorted.length * 0.95)].toFixed(2)),
+      max: Number(this.max.toFixed(1)),
+      fps: avg > 0 ? Number((1000 / avg).toFixed(0)) : 0,
+      drawCalls: renderer.info?.render?.calls ?? 0,
+      triangles: renderer.info?.render?.triangles ?? 0,
+    };
+  },
+  reset() { this.frames = 0; this.sum = 0; this.max = 0; this.window.length = 0; },
+};
+
+/**
+ * OTOMATİK KALİTE — "kasma" şikayetine karşı güvenlik ağı.
+ *
+ * FPS 2 saniye boyunca 40'ın altında kalırsa kalite kademeli düşer:
+ *   1. kademe: piksel oranı 1'e iner (fragment yükü ~2-4× azalır)
+ *   2. kademe: gölgeler kapanır (ikinci çizim geçişi tamamen biter)
+ *   3. kademe: chunk yarıçapları daralır (çizilen mesh sayısı azalır)
+ * FPS 55'in üzerine çıkarsa hiçbir şey geri açılmaz (titreme olmasın);
+ * sayfa yenilenince tam kaliteye döner. Ayarlar menüden de görülebilir.
+ */
+const autoQuality = {
+  level: 0,
+  cooldown: 0,
+  lowFrames: 0,
+  highFrames: 0,
+  enabled: true,
+  label: "TAM KALİTE",
+  step() {
+    this.level++;
+    if (this.level === 1) {
+      renderer.setPixelRatio(1);
+      this.label = "PERFORMANS (piksel 1x)";
+      showCallout("⚡ KALİTE DÜŞÜRÜLDÜ: PİKSEL 1X", "#fbbf24");
+    } else if (this.level === 2) {
+      renderer.shadowMap.enabled = false;
+      sunLight.castShadow = false;
+      this.label = "PERFORMANS (gölge kapalı)";
+      showCallout("⚡ KALİTE DÜŞÜRÜLDÜ: GÖLGE KAPALI", "#fbbf24");
+    } else if (this.level === 3) {
+      chunks.cullRadius = 110;
+      chunks.lodRadius = 65;
+      for (const c of chunks.chunks.values()) c.dirty = true;
+      this.label = "PERFORMANS (dar görüş)";
+      showCallout("⚡ KALİTE DÜŞÜRÜLDÜ: DAR GÖRÜŞ", "#fbbf24");
+    } else {
+      this.enabled = false; // dibi gördük
+    }
+    this.cooldown = 4; // kademeler arası en az 4 sn
+  },
+  tick(dt, frameMs) {
+    if (!this.enabled || this.level >= 4) return;
+    this.cooldown = Math.max(0, this.cooldown - dt);
+    // Açılışta/duraklamada yanlış tetiklenmesin
+    if (!loadState.assetsReady) return;
+    if (frameMs > 42) this.lowFrames++;
+    else if (frameMs < 20) { this.lowFrames = 0; this.highFrames++; }
+    if (this.lowFrames > 45 && this.cooldown <= 0) {
+      this.lowFrames = 0;
+      this.step();
+    }
+  },
+};
+let trackRoot = null;
 let platformMode = "pc"; // "pc" | "mobile"
 let mainMenuOpen = true;
 let garageOpen = false;
@@ -1110,6 +1210,44 @@ function updateRemoteCars(dt) {
     _remoteQuat.setFromAxisAngle(_remoteUp, entry.targetH);
     entry.wrapper.quaternion.slerp(_remoteQuat, k);
     if (entry.tilt) entry.tilt.rotation.set(0, 0, 0);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// CHUNK SİSTEMİ — mesafe tabanlı görünürlük + LOD (kasma düzeltmesi)
+// ---------------------------------------------------------------------------
+const chunks = new ChunkSystem({
+  size: 60,          // 60 m'lik kareler
+  cullRadius: 200,   // 200 m dışı hiç çizilmez
+  lodRadius: 110,    // 110 m dışı düşük detay (küçük parçalar kapalı)
+  updateHz: 6,       // saniyede 6 kez konum kontrolü (kare başına değil)
+});
+
+// Lastik izi / duman tamponları da chunk sınırında temizlenir: oyuncu bir
+// kareden çıkınca eski izler artık çizilmiyor, GPU'da birikmiyor.
+const skidBuffer = new ChunkedEffectBuffer({
+  maxEntries: 900,
+  // Oyuncu yeni bir kareye geçti → önceki karenin izleri/dumanı temizlenir
+  onReset: () => { try { vfx?.clearChunkEffects({ smoke: true }); } catch {} },
+});
+chunks.onActiveChunkChange = (key) => {
+  const reset = skidBuffer.sync(key);
+  if (reset) chunkStats.skips++;
+};
+const chunkStats = { skips: 0, applied: 0 };
+
+/** Sahnedeki pist/dekor nesnelerini chunk'lara dağıtır (bir kez, boot'ta). */
+function buildChunksFromTrack(trackRoot) {
+  try {
+    const assigned = chunks.buildFromScene([trackRoot], { skipLargerThan: 180, detailSize: 6 });
+    chunks.recount();
+    chunkStats.assigned = assigned;
+    // İlk LOD dağıtımını hemen uygula (menüdeyken de doğru olsun)
+    chunks.update(1, physics?.x ?? 0, physics?.z ?? 0);
+    return assigned;
+  } catch (err) {
+    console.warn("[HOT DRİFT] Chunk sistemi kurulamadı, tam detay devam.", err);
+    return 0;
   }
 }
 
@@ -2290,6 +2428,9 @@ async function bootApplication({ safeMode = false } = {}) {
         }
       });
       scene.add(trackGltf.scene);
+      trackRoot = trackGltf.scene;
+      // CHUNK: pist meshlerini karelere böl (LOD + mesafe culling)
+      buildChunksFromTrack(trackRoot);
     } catch (trackErr) {
       console.error("[HOT DRİFT] Pist modeli yüklenemedi, basit pist kullanılıyor.", trackErr);
       showLoadingHint("Pist modeli yüklenemedi — basit pist ile devam ediliyor.");
@@ -2353,6 +2494,17 @@ async function bootApplication({ safeMode = false } = {}) {
       online: () => online,
       remoteCarIds: () => [...remoteCars.keys()],
       cruise: () => ({ solo: cruiseSolo, open: cruiseUiOpen, chat: online ? online.chat.length : 0 }),
+      chunkReport: () => ({ ...chunks.report(), assigned: chunkStats.assigned || 0, resets: chunkStats.skips }),
+      perfReport: () => perf.report(),
+      qualityReport: () => ({ level: autoQuality.level, label: autoQuality.label, pixelRatio: renderer.getPixelRatio(), shadows: !!renderer.shadowMap.enabled && !!sunLight.castShadow, cullRadius: chunks.cullRadius, lodRadius: chunks.lodRadius }),
+      perfReset: () => perf.reset(),
+      setChunkTuning: (opts = {}) => {
+        if (opts.size) chunks.size = Number(opts.size);
+        if (opts.cullRadius) chunks.cullRadius = Number(opts.cullRadius);
+        if (opts.lodRadius) chunks.lodRadius = Number(opts.lodRadius);
+        for (const c of chunks.chunks.values()) c.dirty = true;
+        return chunks.report();
+      },
       startCruiseSolo,
       startCruise: (code) => ensureOnline().startCruise(code),
       joinCruise: (code) => ensureOnline().joinCruise(code),
@@ -2433,6 +2585,7 @@ function startRenderLoop() {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
 
+    const __f0 = performance.now();
     updateLoadingClock();
     if (!loadState.assetsReady) return; // menü açılmadan sahne çizilmez
 
@@ -2486,6 +2639,10 @@ function startRenderLoop() {
 
     updateCarTransformAndCamera(dt);
 
+    // CHUNK: sadece yakın kareleri çiz (her karede ucuz mesafe kontrolü,
+    // gerçek LOD dağıtımı saniyede 6 kez)
+    chunks.update(dt, physics.x, physics.z);
+
     // ONLINE: rakip araçları çiz (ağdan gelen konumlar yumuşatılarak)
     if (online && online.isOnline) {
       syncRemoteCars(online.remoteStates());
@@ -2513,6 +2670,11 @@ function startRenderLoop() {
     if (minimapTick % 2 === 0) drawMinimap();
 
     renderer.render(scene, camera);
+    if (typeof perf !== "undefined") {
+      const __frameMs = performance.now() - __f0;
+      perf.sample(__frameMs);
+      autoQuality.tick(dt, __frameMs);
+    }
   }
   requestAnimationFrame(animate);
 }

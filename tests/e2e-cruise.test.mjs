@@ -194,6 +194,69 @@ const chatCount = (A.w.__HOT_DRIFT__.online() || {}).chat?.length || 0;
 check("sohbet geçmişi tutuluyor", chatCount >= 2, String(chatCount));
 
 // =========================================================================
+// 3b) RAKİP ARABALARIN GÖRÜNMESİ (takıl modunda da)
+// =========================================================================
+console.log("\n--- RAKİP ARABALAR ---");
+const aId = (A.w.__HOT_DRIFT__.online() || {}).localId;
+const bId = (B.w.__HOT_DRIFT__.online() || {}).localId;
+
+// Konum paketi düz (flat) olmalı: iç içe {pos:{pos:...}} olursa araba
+// (0,0,0)'a düşer ve karşı taraf onu göremez.
+const bRemotes = (B.w.__HOT_DRIFT__.online() || {}).remoteStates() || [];
+const hostPos = bRemotes.find((r) => r.id === aId);
+check("misafir host'un konumunu düz formatta alıyor",
+  !!hostPos && Number.isFinite(hostPos.x) && Number.isFinite(hostPos.z),
+  hostPos ? `x=${hostPos.x.toFixed(1)} z=${hostPos.z.toFixed(1)}` : "yok");
+check("konum iç içe değil (pos.pos yok)", !!hostPos && hostPos.pos === undefined);
+
+// Arabalar sahnede çiziliyor mu?
+const aSees = await waitFor(() => A.w.__HOT_DRIFT__.remoteCarIds().includes(bId), 8000);
+const bSees = await waitFor(() => B.w.__HOT_DRIFT__.remoteCarIds().includes(aId), 8000);
+check("host misafirin arabasını takıl modunda çiziyor", aSees, JSON.stringify(A.w.__HOT_DRIFT__.remoteCarIds()));
+check("misafir host'un arabasını takıl modunda çiziyor", bSees, JSON.stringify(B.w.__HOT_DRIFT__.remoteCarIds()));
+
+// Çizilen araba pistin üzerinde mi (0,0,0'a düşmemiş mi)?
+const aCar = A.w.__HOT_DRIFT__.remoteCarPositions().find((p) => p.id === bId);
+const inTrack = (p) => p && p.x > -120 && p.x < 540 && p.z > -310 && p.z < 160;
+check("rakip araba pist sınırları içinde", inTrack(aCar),
+  aCar ? `x=${aCar.x.toFixed(1)} z=${aCar.z.toFixed(1)}` : "yok");
+check("rakip araba (0,0,0)'a düşmemiş", !!aCar && !(Math.abs(aCar.x) < 0.001 && Math.abs(aCar.z) < 0.001),
+  aCar ? `x=${aCar.x} z=${aCar.z}` : "yok");
+
+// =========================================================================
+// 3c) CHUNK SİSTEMİ (kasma düzeltmesi)
+// =========================================================================
+console.log("\n--- CHUNK SİSTEMİ ---");
+const c0 = A.w.__HOT_DRIFT__.chunkReport();
+check("chunk'lar oluşturuldu", c0.total > 0, `${c0.total} chunk`);
+check("pist meshleri chunk'lara dağıtıldı", c0.meshes > 0, `${c0.meshes} mesh`);
+check("chunk güncelleme maliyeti düşük (<2 ms)", c0.lastUpdateMs < 2, `${c0.lastUpdateMs} ms`);
+check("chunk boyutu ayarlı", c0.size === 60 && c0.cullRadius === 200, `size=${c0.size} cull=${c0.cullRadius}`);
+
+// Dar ayarla culling gerçekten devreye giriyor mu?
+A.w.__HOT_DRIFT__.setChunkTuning({ cullRadius: 70, lodRadius: 40 });
+await sleep(700);
+const c1 = A.w.__HOT_DRIFT__.chunkReport();
+check("dar ayarda düşük detay devreye giriyor", c1.lowDetail > 0, `${c1.lowDetail} düşük detay`);
+
+// Oyuncu uzaklaşınca chunk'lar kapanıyor mu?
+const phys = A.w.__HOT_DRIFT__.physics;
+const beforeResets = A.w.__HOT_DRIFT__.chunkReport().resets;
+phys.x += 300; phys.z += 300;
+await sleep(800);
+const c2 = A.w.__HOT_DRIFT__.chunkReport();
+check("uzaklaşınca chunk'lar gizleniyor (culling)", c2.culled > 0, `${c2.culled}/${c2.total} gizli`);
+check("chunk değişimi yakalandı (VFX temizliği)", c2.resets > beforeResets, `${beforeResets} → ${c2.resets}`);
+A.w.__HOT_DRIFT__.setChunkTuning({ cullRadius: 200, lodRadius: 110 });
+
+// Otomatik kalite raporu erişilebilir mi?
+const q = A.w.__HOT_DRIFT__.qualityReport();
+check("kalite telemetrisi okunabiliyor", typeof q.level === "number" && typeof q.pixelRatio === "number",
+  `seviye ${q.level}, piksel ${q.pixelRatio}, gölge ${q.shadows}`);
+check("kare profiler çalışıyor", A.w.__HOT_DRIFT__.perfReport().frames > 0,
+  `${A.w.__HOT_DRIFT__.perfReport().frames} kare ölçüldü`);
+
+// =========================================================================
 // 4) HATA YOK
 // =========================================================================
 console.log("");
