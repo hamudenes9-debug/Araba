@@ -108,6 +108,20 @@ export class OnlineRace {
     return snap;
   }
 
+  /**
+   * UI'nin çizim için kullandığı anlık durum. `_push()` ile aynı biçimde
+   * döner: `core.phase` yarış fazıdır (lobby/countdown/racing/finished),
+   * `phase` ağ durumudur. `main.js` lobi açılışında bunu çağırır — bu metot
+   * eksikken lobi her açılışta TypeError ile yarıda kalıyordu.
+   */
+  getSnapshotSafe() {
+    try {
+      return this._push();
+    } catch {
+      return { ...this.core.snapshot(), core: this.core.snapshot(), role: this.role, phase: this.phase, statusText: this.statusText, hint: this.hint };
+    }
+  }
+
   _setPhase(phase, statusText, hint = "") {
     this.phase = phase;
     this.statusText = statusText;

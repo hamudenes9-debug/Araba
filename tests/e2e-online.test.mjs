@@ -131,6 +131,27 @@ const meId = A.w.__HOT_DRIFT__.online().localId;
 const seenCar = B.w.__HOT_DRIFT__.online().core.players.get(meId)?.carId;
 check("araç seçimi ağda yayıldı", !!seenCar, String(seenCar));
 
+// ---------- 4b) KARŞILIKLI GÖRÜNÜRLÜK (iki yön) ----------
+// "Arkadaş beni görüyor ama ben onu görmüyorum" hatasının regresyon testi:
+// her iki taraf da diğerini hem oyuncu listesinde hem pistte görmeli.
+const aId = A.w.__HOT_DRIFT__.online().localId;
+const bId = B.w.__HOT_DRIFT__.online().localId;
+check("host misafiri görüyor", !!A.w.__HOT_DRIFT__.online().core.players.get(bId));
+check("misafir host'u görüyor", !!B.w.__HOT_DRIFT__.online().core.players.get(aId));
+check("host oyuncu listesinde misafir var",
+  A.$("online-players").textContent.includes(B.$("online-name").value || "Sürücü"));
+check("misafir oyuncu listesinde host var",
+  B.$("online-players").textContent.includes(A.$("online-name").value || "Sürücü"));
+
+// Arabalar pistte: her iki tarafta da karşı oyuncunun aracı çizilmeli
+const aSeesCars = await waitFor(() => A.w.__HOT_DRIFT__.remoteCarIds().includes(bId), 6000);
+const bSeesCars = await waitFor(() => B.w.__HOT_DRIFT__.remoteCarIds().includes(aId), 6000);
+check("host misafirin arabasını pistte çiziyor", aSeesCars, JSON.stringify(A.w.__HOT_DRIFT__.remoteCarIds()));
+check("misafir host'un arabasını pistte çiziyor", bSeesCars, JSON.stringify(B.w.__HOT_DRIFT__.remoteCarIds()));
+const aPos = A.w.__HOT_DRIFT__.remoteCarPositions().find((p) => p.id === bId);
+check("rakip araba koordinatları ağdan geliyor", !!aPos && Number.isFinite(aPos.x) && Number.isFinite(aPos.z),
+  aPos ? `x=${aPos.x.toFixed(1)} z=${aPos.z.toFixed(1)}` : "yok");
+
 // ---------- 5) Hazır + geri sayım ----------
 B.click("btn-ready");
 await waitFor(() => /HAZIR/.test(A.$("online-players").textContent), 6000);

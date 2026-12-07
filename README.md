@@ -215,6 +215,15 @@ tarafından otomatik doğrulanır.
 
 ## 📦 Sürüm geçmişi
 
+- **v1.9.1** — **"Arkadaş beni görüyor ama ben onu görmüyorum" düzeltildi.** Üç
+  gerçek hata: (1) `getSnapshotSafe()` metodunun gövdesi hiç yazılmamıştı →
+  lobi her açılışta `TypeError` ile yarıda kalıyor, oyuncu paneli boş kalıyordu;
+  (2) **rakip araçlar pistte hiç çizilmiyordu** — konumlar ağdan geliyordu ama
+  `remoteStates()` hiç çağrılmıyordu (artık `SkeletonUtils.clone` ile klonlanan
+  GLB'ler 20 Hz'den yumuşatılarak çiziliyor, oyuncu ayrılınca araç siliniyor);
+  (3) misafir oda sahibinin aracını göremiyordu (aynı `getSnapshotSafe` hatası).
+  Regresyon testi: `e2e-online` artık **karşılıklı görünürlüğü iki yönde** ve
+  pistte çizilen rakip arabaları doğruluyor (41 kontrol).
 - **v1.9.0** — **ONLINE YARIŞ** (odalar, PeerJS/WebRTC). Ana menüye 🌐 **ONLINE**
   butonu: **ODA KUR**, **RASTGELE KATIL** (8 odaya kadar sırayla dener, kimse yoksa
   oda açar) ve **odaya kodla katılma**. Lobide **araç seçimi** (sahip olduğun

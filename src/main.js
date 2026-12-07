@@ -18,6 +18,7 @@ import { Wallet, STARTER_CAR_ID } from "./game/Economy.js";
 import { OnlineRace } from "./network/OnlineRace.js";
 import { medalFor, shortScore, RACE } from "./network/RaceCore.js";
 import { buildFallbackCarModel, proceduralWheels } from "./game/ProceduralCar.js";
+import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.js";
 
 // --- Dayanıklı Varlık Yükleyici (gömülü + ağ + zaman aşımı) ---
 // Gömülü base64 gzip varlıkları çözmek için fflate'in gunzipSync'ini enjekte et.
@@ -702,6 +703,95 @@ const shadowPlane = new THREE.Mesh(
 shadowPlane.rotation.x = -Math.PI / 2;
 shadowPlane.position.y = 0.03;
 activeCarWrapper.add(shadowPlane);
+
+/**
+ * ONLINE rakip araçları. Ağdan gelen konumlar (20 Hz) yumuşatılarak sahnede
+ * çizilir. Model, yerel araç için yüklenmiş GLB'nin klonu (SkeletonUtils.clone
+ * — GLB'lerde node hiyerarşisi/pivotlar korunur). Model henüz yüklenmemişse
+ * oyuncunun kendi aracı gösterilir, arka planda doğru araç yüklenince değişir.
+ */
+const remoteCars = new Map();   // playerId → { wrapper, tilt, carId, target, smoothing }
+const _remoteQuat = new THREE.Quaternion();
+const _remoteUp = new THREE.Vector3(0, 1, 0);
+
+/** GLB'yi sahne için klonlar (materyaller paylaşılır, geometri kopyalanmaz). */
+function instanceCarModel(model) {
+  const inst = cloneSkeleton(model);
+  inst.traverse((obj) => {
+    if (obj.isMesh) obj.castShadow = !safeGraphicMode;
+  });
+  return inst;
+}
+
+/** Ağdan gelen hedefe doğru yumuşatılmış rakip aracı oluşturur/günceller. */
+function syncRemoteCars(states) {
+  const alive = new Set();
+  for (const st of states) {
+    if (!st || !st.id) continue;
+    alive.add(st.id);
+    let entry = remoteCars.get(st.id);
+
+    if (!entry) {
+      const wrapper = new THREE.Group();
+      const tilt = new THREE.Group();
+      wrapper.add(tilt);
+      const fallback = loadedCarCache.get(CARS_CATALOG[currentCarIdx]?.id);
+      const modelId = st.car && loadedCarCache.has(st.car) ? st.car : CARS_CATALOG[currentCarIdx]?.id;
+      const model = loadedCarCache.get(modelId);
+      if (model) tilt.add(instanceCarModel(model));
+      else if (fallback) tilt.add(instanceCarModel(fallback));
+      wrapper.position.set(st.x, st.y, st.z);
+      scene.add(wrapper);
+      entry = {
+        wrapper, tilt,
+        carId: model ? modelId : null,
+        modelRoot: tilt.children[0] || null,
+        target: new THREE.Vector3(st.x, st.y, st.z),
+        targetH: st.h || 0,
+      };
+      remoteCars.set(st.id, entry);
+    }
+
+    entry.target.set(st.x ?? 0, st.y ?? 0, st.z ?? 0);
+    entry.targetH = st.h ?? entry.targetH;
+
+    // Doğru araç modeli arka planda hazır olduysa değiştir
+    if (st.car && st.car !== entry.carId && loadedCarCache.has(st.car)) {
+      entry.carId = st.car;
+      entry.tilt.clear();
+      const inst = instanceCarModel(loadedCarCache.get(st.car));
+      entry.tilt.add(inst);
+      entry.modelRoot = inst;
+    }
+  }
+
+  // Kopan oyuncuların aracını kaldır
+  for (const [id, entry] of remoteCars) {
+    if (alive.has(id)) continue;
+    scene.remove(entry.wrapper);
+    entry.tilt.clear();
+    remoteCars.delete(id);
+  }
+}
+
+/** Her karede: rakipleri hedefe doğru yumuşat (ağ 20 Hz, kare 60 Hz). */
+function updateRemoteCars(dt) {
+  for (const entry of remoteCars.values()) {
+    const k = Math.min(1, dt * 12);
+    entry.wrapper.position.lerp(entry.target, k);
+    _remoteQuat.setFromAxisAngle(_remoteUp, entry.targetH);
+    entry.wrapper.quaternion.slerp(_remoteQuat, k);
+    if (entry.tilt) entry.tilt.rotation.set(0, 0, 0);
+  }
+}
+
+function clearRemoteCars() {
+  for (const entry of remoteCars.values()) {
+    scene.remove(entry.wrapper);
+    entry.tilt.clear();
+  }
+  remoteCars.clear();
+}
 
 let wheelRig = { steerFL: null, steerFR: null, spinFL: null, spinFR: null, spinRL: null, spinRR: null };
 const carPaintMap = {};
@@ -1933,6 +2023,8 @@ async function bootApplication({ safeMode = false } = {}) {
     window.__HOT_DRIFT__ = {
       physics,
       online: () => online,
+      remoteCarIds: () => [...remoteCars.keys()],
+      remoteCarPositions: () => [...remoteCars.entries()].map(([id, e]) => ({ id, x: e.wrapper.position.x, y: e.wrapper.position.y, z: e.wrapper.position.z })),
       openOnline: openOnlineModal,
       hostRoom: (code) => ensureOnline().hostRoom(code),
       joinRoom: (code) => ensureOnline().joinRoom(code),
@@ -2042,6 +2134,14 @@ function startRenderLoop() {
     bankDriftMoney(dt);
 
     updateCarTransformAndCamera(dt);
+
+    // ONLINE: rakip araçları çiz (ağdan gelen konumlar yumuşatılarak)
+    if (online && online.isOnline) {
+      syncRemoteCars(online.remoteStates());
+      updateRemoteCars(dt);
+    } else if (remoteCars.size) {
+      clearRemoteCars();
+    }
 
     vfx?.update(
       dt,
