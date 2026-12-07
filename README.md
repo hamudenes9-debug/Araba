@@ -3,7 +3,8 @@
 Three.js ile yazılmış, **tek HTML dosyasında** çalışan 3D drift oyunu.
 Cougar Circuit pisti, **14 efsane araç**, dokunmatik + klavye kontrolü,
 **ana menü (Araba · Oyun · Mağaza)**, **para/kod destekli mağaza** ve
-**online yarış** (oda kur / kodla katıl / rastgele eşleş, 90 sn drift sprinti).
+**online yarış** (oda kur / kodla katıl / rastgele eşleş, 90 sn drift sprinti),
+**TAKIL modu** (serbest sürüş + sohbet) ve **gündüz/gece döngüsü**.
 itch.io HTML5 gömülmeleriyle uyumludur.
 
 > **Tek dosya sürümü:** [`HOT_DRIFT.html`](./HOT_DRIFT.html) — indir, çift tıkla, oyna.
@@ -130,6 +131,32 @@ yanlar, bırakınca kendini toparlar.
 
 ---
 
+## 🅿️ TAKIL modu (serbest sürüş + sohbet)
+
+Yarış yok, baskı yok. Ana menüde **🅿️ TAKIL** → pistte serbestçe gez.
+
+| Buton | Ne yapar |
+| --- | --- |
+| **🅿️ TAKILMAYA BAŞLA** | Tek başına serbest sürüşe çıkar |
+| **🤝 BULUŞMA AÇ** | 5 karakterlik buluşma kodu üretir, arkadaşlarınla aynı pistte takılırsın |
+| **KATIL →** | Arkadaşının buluşma kodunu gir, onun pistine katıl |
+
+**Sohbet** paneli her zaman açık: mesaj yaz, `Enter` veya `GÖNDER`. Kendi
+mesajların **mor**, arkadaşlarınınki **camgöbeği** görünür, saat damgası düşer.
+Sohbet P2P gider (PeerJS), sunucuda hiçbir şey saklanmaz; `temizle` ile
+temizlenir. Takıl modunda **geri sayım, süre, skor yoktur** — sadece sürüş.
+
+## 🌗 Gündüz / gece döngüsü
+
+Oyun içi saat kendiliğinden akar: **tam tur 4 dakika** (gece → şafak → gündüz →
+akşam → gece). Gökyüzü degradesi, sis, güneş/ay ışığı, gölge ve ekran parlaklığı
+saatinize göre gerçek zamanlı değişir.
+
+Sağ üstteki rozet güncel saati (`07:14`), günün bölümünü (`ŞAFAK · GÜNDÜZ ·
+AKŞAM · GECE`) ve 🌙/☀️/🌅/🌇 simgesini gösterir. Yanındaki **⏸** düğmesi
+döngüyü duraklatır (**▶** ile sürer) — isterseniz gündüzü ya da geceyi
+sabitleyebilirsiniz.
+
 ## 🌐 Online yarış
 
 Aynı ağda olmasanız da oynayabilirsiniz: oyun **PeerJS** (WebRTC) kullanıyor,
@@ -181,6 +208,7 @@ tests/
   online.test.mjs            Oda kur/katıl/rastgele, hazır, geri sayım, sıralama (mock PeerJS)
   ui-online.test.mjs         Online DOM/CSS/kablolama kontrolü
   e2e-online.test.mjs        İki gerçek oyun penceresi: oda → katıl → araç → geri sayım → yarış
+  e2e-cruise.test.mjs        Takıl modu + sohbet (iki pencere) + gündüz/gece döngüsü
   boot.test.mjs              Yükleme akışı: mutlu yol, bozuk GLB, eski tarayıcı, offline
   shipped.test.mjs           Dağıtılan dosyaların duman testi
 ```
@@ -215,6 +243,16 @@ tarafından otomatik doğrulanır.
 
 ## 📦 Sürüm geçmişi
 
+- **v1.10.0** — **🅿️ TAKIL MODU** ve **🌗 GÜNDÜZ/GECE DÖNGÜSÜ**. Takıl modu:
+  ana menüde `🅿️ TAKIL` → tek başına serbest sürüş, `🤝 BULUŞMA AÇ` ile
+  5 karakterlik oda (kod paylaş) ya da kodla katıl. Takıl modunda **geri sayım,
+  süre ve skor yoktur** — sadece sürüş. **Sohbet** paneli: mesaj yaz/Enter,
+  kendi mesajların mor, arkadaşlarınki camgöbeği, saat damgası, `temizle`;
+  mesajlar P2P gider (host rölesi üzerinden), sunucuda saklanmaz. Gündüz/gece:
+  oyun içi saat kendiliğinden akar (tam tur 4 dk), gökyüzü/sis/güneş/gölge/
+  parlaklık saate göre değişir; sağ üstteki rozet saati ve bölümü gösterir,
+  `⏸` ile döngü duraklatılır. Yeni test: `e2e-cruise.test.mjs` (45 kontrol —
+  iki gerçek pencere, karşılıklı sohbet, gece/öğlen ışık farkı).
 - **v1.9.1** — **"Arkadaş beni görüyor ama ben onu görmüyorum" düzeltildi.** Üç
   gerçek hata: (1) `getSnapshotSafe()` metodunun gövdesi hiç yazılmamıştı →
   lobi her açılışta `TypeError` ile yarıda kalıyor, oyuncu paneli boş kalıyordu;

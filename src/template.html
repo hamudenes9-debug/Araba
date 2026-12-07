@@ -74,6 +74,15 @@
             <span class="mbb-go">▶</span>
           </button>
 
+          <button id="btn-cruise" class="menu-big-btn cruise-btn" type="button">
+            <span class="mbb-icon">🅿️</span>
+            <span class="mbb-text">
+              <strong>TAKIL</strong>
+              <small id="cruise-menu-hint">Serbest sürüş · arkadaşlarla sohbet</small>
+            </span>
+            <span class="mbb-go">→</span>
+          </button>
+
           <button id="btn-online" class="menu-big-btn online-btn" type="button">
             <span class="mbb-icon">🌐</span>
             <span class="mbb-text">
@@ -362,6 +371,64 @@
       ana menü çok daha hızlı açılır. (Eski sürümde 47 MB varlık JS'ten önce
       geldiği için ekran donuyormuş gibi görünüyordu.)
     -->
+    <!-- ================= TAKIL MODU (CRUISE) + SOHBET ================= -->
+    <!-- Saat göstergesi (her modda görünür) -->
+    <div id="day-clock" class="day-clock">
+      <span id="day-clock-icon">🌙</span>
+      <b id="day-clock-time">06:00</b>
+      <span id="day-clock-seg">ŞAFAK</span>
+      <button id="btn-day-toggle" class="day-clock-btn" type="button" title="Gündüz/gece döngüsünü duraklat">⏸</button>
+    </div>
+
+    <div id="cruise-modal" class="online-overlay cruise-overlay hidden">
+      <div class="online-card cruise-card">
+        <div class="online-head">
+          <div>
+            <span class="online-kicker">🅿️ TAKIL MODU</span>
+            <h2>TAKILMA YERİ</h2>
+            <p class="cruise-sub">Yarış yok, baskı yok. Arabayla gezin, sohbet et.</p>
+          </div>
+          <button id="btn-cruise-close" class="online-close" type="button" aria-label="Kapat">✕</button>
+        </div>
+
+        <div class="online-status-row">
+          <span id="cruise-status-dot" class="online-dot"></span>
+          <strong id="cruise-status">Tek başına takılıyorsun</strong>
+          <span id="cruise-room-chip" class="online-room-chip hidden">BULUŞMA: <b id="cruise-room-code">—</b></span>
+        </div>
+        <p id="cruise-hint" class="online-hint"></p>
+
+        <div class="cruise-actions">
+          <button id="btn-cruise-solo" class="online-btn primary" type="button">🅿️ TAKILMAYA BAŞLA</button>
+          <button id="btn-cruise-host" class="online-btn accent" type="button">🤝 BULUŞMA AÇ</button>
+        </div>
+
+        <div class="online-join-row">
+          <input id="cruise-code" class="online-input code-input" type="text" maxlength="6" placeholder="BULUŞMA KODU" />
+          <button id="btn-cruise-join" class="online-btn" type="button">KATIL →</button>
+        </div>
+
+        <ul id="cruise-players" class="online-players"></ul>
+
+        <!-- Sohbet -->
+        <div class="chat-panel">
+          <div class="chat-head">
+            <span>💬 SOHBET</span>
+            <button id="btn-chat-clear" class="chat-clear" type="button" title="Sohbeti temizle">temizle</button>
+          </div>
+          <ol id="chat-log" class="chat-log">
+            <li class="chat-sys">Takılma yerine hoş geldin! Sohbet etmek için yaz.</li>
+          </ol>
+          <div class="chat-input-row">
+            <input id="chat-input" class="online-input" type="text" maxlength="120" placeholder="Bir şey yaz…" autocomplete="off" />
+            <button id="btn-chat-send" class="online-btn primary" type="button">GÖNDER</button>
+          </div>
+        </div>
+
+        <button id="btn-cruise-leave" class="online-btn ghost hidden" type="button">TAKILDAN ÇIK</button>
+      </div>
+    </div>
+
     <!-- ================= ONLINE LOBİ + YARIŞ ================= -->
     <div id="online-modal" class="online-overlay hidden">
       <div class="online-card">

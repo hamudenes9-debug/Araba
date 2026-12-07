@@ -58,9 +58,10 @@ export class OnlineRace {
    * @param {(msg:string, color?:string)=>void} opts.onCallout
    * @param {()=>{id:string,name:string,carId:string}} opts.getLocalInfo
    */
-  constructor({ onChange, onCallout, getLocalInfo } = {}) {
+  constructor({ onChange, onCallout, onChat, getLocalInfo } = {}) {
     this.onChange = onChange || (() => {});
     this.onCallout = onCallout || (() => {});
+    this.onChat = onChat || (() => {});
     this.getLocalInfo = getLocalInfo || (() => ({ id: "p_" + Math.random().toString(36).slice(2, 8), name: "Sürücü", carId: null }));
 
     this.core = new RaceCore();
@@ -77,6 +78,12 @@ export class OnlineRace {
     this._searchIndex = 0;
     this._deadline = null;
     this.localId = this.getLocalInfo().id;
+
+    // SOHBET: son 60 mesaj (bellekte; sunucuya hiçbir şey yazılmaz)
+    this.chat = [];
+    this.chatSeq = 0;
+    // TAKIL modu: yarış yok, geri sayım yok — sadece serbest sürüş + sohbet
+    this.cruise = false;
   }
 
   get isOnline() {
@@ -120,6 +127,32 @@ export class OnlineRace {
     } catch {
       return { ...this.core.snapshot(), core: this.core.snapshot(), role: this.role, phase: this.phase, statusText: this.statusText, hint: this.hint };
     }
+  }
+
+  /** Sohbete mesaj ekler ve dinleyicilere haber verir. */
+  _pushChat(entry) {
+    this.chat.push(entry);
+    if (this.chat.length > 60) this.chat.shift();
+    try { this.onChat?.(entry, this.chat); } catch {}
+  }
+
+  /** Sohbet mesajı gönder (oda varsa ağa da gider). */
+  sendChat(text) {
+    const msg = String(text || "").replace(/\s+/g, " ").trim().slice(0, 120);
+    if (!msg) return false;
+    const entry = {
+      seq: ++this.chatSeq,
+      id: this.localId,
+      name: this._localInfo().name || "Sürücü",
+      text: msg,
+      at: Date.now(),
+      mine: true,
+    };
+    this._pushChat(entry);
+    const wire = { t: "chat", id: entry.id, name: entry.name, text: entry.text, at: entry.at };
+    if (this.role === "host") this._relay(wire, null);
+    else { try { this.hostConn?.send(wire); } catch {} }
+    return true;
   }
 
   _setPhase(phase, statusText, hint = "") {
@@ -382,6 +415,21 @@ export class OnlineRace {
           }
           break;
         }
+        case "chat": {
+          const entry = {
+            seq: ++this.chatSeq,
+            id: msg.id || "?",
+            name: String(msg.name || "Sürücü").slice(0, 16),
+            text: String(msg.text || "").slice(0, 120),
+            at: msg.at || Date.now(),
+            mine: msg.id === this.localId,
+          };
+          if (!entry.text) break;
+          this._pushChat(entry);
+          // Gönderen hariç herkese ilet (host kendi mesajını zaten ekledi)
+          this._relay({ t: "chat", id: entry.id, name: entry.name, text: entry.text, at: entry.at }, conn);
+          break;
+        }
         case "leave":
           this.core.removePlayer(msg.id);
           this.remotes.delete(msg.id);
@@ -402,6 +450,16 @@ export class OnlineRace {
           break;
         case "pos":
           if (msg.id !== this.localId) this.remotes.set(msg.id, { pos: msg, last: Date.now() });
+          break;
+        case "chat":
+          this._pushChat({
+            seq: ++this.chatSeq,
+            id: msg.id || "?",
+            name: String(msg.name || "Sürücü").slice(0, 16),
+            text: String(msg.text || "").slice(0, 120),
+            at: msg.at || Date.now(),
+            mine: msg.id === this.localId,
+          });
           break;
         case "full":
           this._setPhase("failed", "Oda dolu", "En fazla 8 sürücü.");
@@ -475,6 +533,57 @@ export class OnlineRace {
   }
 
   /** Host: 3‑2‑1 geri sayımına zorla başla (hazır olmayanlar da girer). */
+  // -------------------------------------------------------------------------
+  // TAKIL MODU (cruise): yarış yok — sadece serbest sürüş + sohbet
+  // -------------------------------------------------------------------------
+  /**
+   * Takıl modunu açar. `code` verilmezse tek başına (çevrimdışı) takılma;
+   * verilirse host olarak buluşma açar. Yarış fazı hiç başlamaz, geri sayım
+   * yok, skor yok — oyuncular pistte serbestçe gezer ve sohbet eder.
+   */
+  async startCruise(code = "") {
+    this.leave();
+    this.cruise = true;
+    const room = (code || makeRoomCode()).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6) || makeRoomCode();
+    this.role = "host";
+    this.core = new RaceCore();
+    this.core.setRoom(room);
+    this._addSelf(true);
+    this._setPhase("signaling", `Buluşma açılıyor… ${room}`);
+
+    const started = await this._createPeer(peerIdFor(room, "host"));
+    if (!started) {
+      // Sinyal yok: yine de tek başına takıl (oyun çalışmaya devam eder)
+      this.role = "offline";
+      this.cruise = true;
+      this.core.setRoom("");
+      this._setPhase("idle", "Tek başına takılıyorsun", "Buluşma için internet gerekir, tek başına serbest sürüş açık.");
+      return false;
+    }
+    this.peer.on("connection", (conn) => this._acceptConnection(conn));
+    this._setPhase("online", `Buluşma ${room} açık`, "Kodu paylaş ya da arkadaşın kodu girsin. Sohbet açık!");
+    this.onCallout?.(`🅿️ BULUŞMA ${room} AÇILDI`, "#a855f7");
+    return true;
+  }
+
+  /** Buluşmaya kodla katıl (cruise). */
+  async joinCruise(code) {
+    const room = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    if (room.length < 4) {
+      this._setPhase("failed", "Buluşma kodu en az 4 karakter", "");
+      return false;
+    }
+    this.leave();
+    this.cruise = true;
+    const ok = await this.joinRoom(room);
+    if (ok) {
+      this.cruise = true;
+      this._setPhase("online", `Buluşmaya katıldın: ${room}`, "Serbest sürüş başladı — sohbet açık.");
+      this.onCallout?.(`🅿️ BULUŞMAYA KATILDIN: ${room}`, "#a855f7");
+    }
+    return ok;
+  }
+
   forceStart() {
     if (this.role !== "host") return false;
     if (this.core.players.size < 1) return false;
@@ -568,6 +677,7 @@ export class OnlineRace {
     if (this.peer) { try { this.peer.destroy(); } catch {} }
     this.peer = null;
     this.remotes.clear();
+    this.cruise = false;
     this.role = "offline";
     this.core = new RaceCore();
     this._setPhase("idle", "Çevrimdışı");

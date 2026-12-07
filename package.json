@@ -1,6 +1,6 @@
 {
   "name": "hot-drift",
-  "version": "1.9.1",
+  "version": "1.10.0",
   "private": true,
   "type": "module",
   "description": "HOT DRİFT — Three.js ile tek dosya 3D drift oyunu (10 araç, mağaza, ekonomi, itch.io uyumlu)",
@@ -11,13 +11,14 @@
     "optimize-models": "node scripts/optimize_models.mjs",
     "build": "node scripts/build_single_html.mjs",
     "verify": "node scripts/verify_build.mjs",
-    "test": "node tests/geometry.test.mjs public/models && node tests/gameplay.test.mjs && node tests/shop.test.mjs && node --import ./tests/peerjs-hook.mjs tests/online.test.mjs && node tests/ui-online.test.mjs && node tests/e2e-online.test.mjs && node tests/boot.test.mjs && node tests/shipped.test.mjs",
+    "test": "node tests/geometry.test.mjs public/models && node tests/gameplay.test.mjs && node tests/shop.test.mjs && node --import ./tests/peerjs-hook.mjs tests/online.test.mjs && node tests/ui-online.test.mjs && node tests/e2e-online.test.mjs && node tests/e2e-cruise.test.mjs && node tests/boot.test.mjs && node tests/shipped.test.mjs",
     "test:boot": "node tests/boot.test.mjs",
     "test:gameplay": "node tests/gameplay.test.mjs",
     "test:geometry": "node tests/geometry.test.mjs public/models",
     "test:shop": "node tests/shop.test.mjs",
-    "test:online": "node --import ./tests/peerjs-hook.mjs tests/online.test.mjs && node tests/ui-online.test.mjs && node tests/e2e-online.test.mjs",
-    "test:e2e": "node tests/e2e-online.test.mjs"
+    "test:online": "node --import ./tests/peerjs-hook.mjs tests/online.test.mjs && node tests/ui-online.test.mjs && node tests/e2e-online.test.mjs && node tests/e2e-cruise.test.mjs",
+    "test:e2e": "node tests/e2e-online.test.mjs",
+    "test:cruise": "node tests/e2e-cruise.test.mjs"
   },
   "dependencies": {
     "fflate": "^0.8.2",

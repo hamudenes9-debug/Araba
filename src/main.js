@@ -230,6 +230,120 @@ skyTex.colorSpace = THREE.SRGBColorSpace;
 scene.background = skyTex;
 scene.fog = new THREE.FogExp2(0x9ec5e8, 0.0014);
 
+// ---------------------------------------------------------------------------
+// GÜNDÜZ / GECE DÖNGÜSÜ
+// Tek bir 0..1 "gün içi saat" değeri (dayPhase) her karede ilerler ve gökyüzü,
+// sis, güneş/ay ışığı, UV ışık ve ekran parlaklığı bu değerden türetilir.
+// 0 = gece yarısı, 0.25 = gün doğumu, 0.5 = öğlen, 0.75 = gün batımı.
+// ---------------------------------------------------------------------------
+const DAY_CYCLE_MS = 240_000;   // tam tur: 4 dakika (gece → gündüz → gece)
+let dayPhase = 0.30;            // gün doğumundan hemen sonra başla
+let dayCycleOn = true;
+let dayClockText = "";
+
+/** Anahtar kareler: [phase, skyTop, skyMid, skyBottom, fogColor, fogDensity, sunColor, sunI, hemiI, exposure] */
+const SKY_KEYS = [
+  { p: 0.00, top: "#050b1e", mid: "#0b1733", bot: "#101c33", fog: "#0a1424", fogD: 0.0019, sun: "#8fa8d8", sunI: 0.34, hemi: 0.30, exp: 0.72 },
+  { p: 0.20, top: "#0d1a3a", mid: "#243a6b", bot: "#6b5a72", fog: "#2a3350", fogD: 0.0017, sun: "#ffb27a", sunI: 0.95, hemi: 0.50, exp: 0.88 },
+  { p: 0.28, top: "#153a72", mid: "#5b8fd0", bot: "#f7c79a", fog: "#b9c8dd", fogD: 0.0014, sun: "#ffd9a8", sunI: 1.85, hemi: 0.80, exp: 1.02 },
+  { p: 0.50, top: "#0f4f96", mid: "#4a9ade", bot: "#cfe8fa", fog: "#bcd8ef", fogD: 0.0012, sun: "#fff6e2", sunI: 2.45, hemi: 1.00, exp: 1.12 },
+  { p: 0.70, top: "#154a86", mid: "#6a9ed0", bot: "#fbd9a8", fog: "#cfd8e4", fogD: 0.0013, sun: "#ffe2b0", sunI: 2.10, hemi: 0.90, exp: 1.08 },
+  { p: 0.80, top: "#132a52", mid: "#2d4a7a", bot: "#c8794e", fog: "#5a5265", fogD: 0.0016, sun: "#ff9a5c", sunI: 1.25, hemi: 0.62, exp: 0.95 },
+  { p: 0.90, top: "#0a1633", mid: "#17264a", bot: "#3b3a58", fog: "#1b2438", fogD: 0.0018, sun: "#9fb4e0", sunI: 0.50, hemi: 0.38, exp: 0.80 },
+  { p: 1.00, top: "#050b1e", mid: "#0b1733", bot: "#101c33", fog: "#0a1424", fogD: 0.0019, sun: "#8fa8d8", sunI: 0.34, hemi: 0.30, exp: 0.72 },
+];
+
+const _colorCache = new Map();
+function _c(hex) {
+  if (!_colorCache.has(hex)) _colorCache.set(hex, new THREE.Color(hex));
+  return _colorCache.get(hex);
+}
+const _skyTop = new THREE.Color();
+const _skyMid = new THREE.Color();
+const _skyBot = new THREE.Color();
+const _fogCol = new THREE.Color();
+const _sunCol = new THREE.Color();
+const _tmpCol = new THREE.Color();
+
+/** İki renk anahtarını phase'e göre karıştır. */
+function lerpColorHex(aHex, bHex, t, out) {
+  return out.copy(_c(aHex)).lerp(_c(bHex), t);
+}
+
+/** dayPhase için anahtar kareleri enterpole eder ve sahneye uygular. */
+function applyDayPhase(phase) {
+  const p = ((phase % 1) + 1) % 1;
+  let i = 0;
+  while (i < SKY_KEYS.length - 2 && p > SKY_KEYS[i + 1].p) i++;
+  const a = SKY_KEYS[i];
+  const b = SKY_KEYS[i + 1];
+  const span = b.p - a.p || 1;
+  const t = Math.max(0, Math.min(1, (p - a.p) / span));
+
+  lerpColorHex(a.top, b.top, t, _skyTop);
+  lerpColorHex(a.mid, b.mid, t, _skyMid);
+  lerpColorHex(a.bot, b.bot, t, _skyBot);
+  lerpColorHex(a.fog, b.fog, t, _fogCol);
+  lerpColorHex(a.sun, b.sun, t, _sunCol);
+
+  // Gökyüzü degradesini yeniden çiz (4×256 canvas → ucuz)
+  const g = sctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0.0, `#${_skyTop.getHexString()}`);
+  g.addColorStop(0.55, `#${_skyMid.getHexString()}`);
+  g.addColorStop(1.0, `#${_skyBot.getHexString()}`);
+  sctx.fillStyle = g;
+  sctx.fillRect(0, 0, 4, 256);
+  skyTex.needsUpdate = true;
+
+  if (scene.fog) {
+    scene.fog.color.copy(_fogCol);
+    scene.fog.density = a.fogD + (b.fogD - a.fogD) * t;
+  }
+  sunLight.color.copy(_sunCol);
+  sunLight.intensity = a.sunI + (b.sunI - a.sunI) * t;
+  hemiLight.intensity = a.hemi + (b.hemi - a.hemi) * t;
+  const exp = a.exp + (b.exp - a.exp) * t;
+  renderer.toneMappingExposure = exp;
+  scene.environmentIntensity = 0.35 + 0.33 * Math.min(1, sunLight.intensity / 2.4);
+
+  // Gece: güneşi "ay" konumuna indir (alçak açı, soğuk ışık)
+  const isNight = sunLight.intensity < 0.8;
+  if (isNight) _sunCol.lerp(_tmpCol.set(0x93a7d4), 0.5);
+  sunLight.color.copy(_sunCol);
+  sunLight.castShadow = !safeGraphicMode && sunLight.intensity > 0.6;
+
+  dayClockText = clockLabelFor(p);
+}
+
+/** 0..1 fazı okunabilir saat etiketine çevirir (06:00, 12:00, 21:30…). */
+function clockLabelFor(p) {
+  const totalMin = Math.round(p * 24 * 60);
+  const hh = String(Math.floor(totalMin / 60) % 24).padStart(2, "0");
+  const mm = String(totalMin % 60).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
+/** Günün bölümü: GECE / ŞAFAK / GÜNDÜZ / AKŞAM */
+function daySegmentFor(p) {
+  if (p < 0.22 || p >= 0.88) return "GECE";
+  if (p < 0.32) return "ŞAFAK";
+  if (p < 0.68) return "GÜNDÜZ";
+  return "AKŞAM";
+}
+
+/** Her karede bir kez: saati ilerlet ve sahneye uygula. */
+let _lastSkyApply = 0;
+function updateDayCycle(dt) {
+  if (!dayCycleOn) return;
+  dayPhase = (dayPhase + (dt * 1000) / DAY_CYCLE_MS) % 1;
+  // Gökyüzünü her karede değil ~12 Hz güncelle (gradyan yeniden çizimi ucuz)
+  _lastSkyApply += dt;
+  if (_lastSkyApply < 0.08) return;
+  _lastSkyApply = 0;
+  applyDayPhase(dayPhase);
+}
+
+
 // Ortam haritası (IBL) bazı zayıf GPU'larda kare kilitlenmesine yol açabilir:
 // başarısız olursa sessizce atla, oyun yine de açılsın.
 try {
@@ -348,11 +462,42 @@ const onlineEl = {
   menuBtn: document.getElementById("btn-online"),
 };
 
+// --- TAKIL modu + sohbet + saat ---
+const cruiseEl = {
+  menuBtn: document.getElementById("btn-cruise"),
+  modal: document.getElementById("cruise-modal"),
+  close: document.getElementById("btn-cruise-close"),
+  status: document.getElementById("cruise-status"),
+  dot: document.getElementById("cruise-status-dot"),
+  hint: document.getElementById("cruise-hint"),
+  roomChip: document.getElementById("cruise-room-chip"),
+  roomCode: document.getElementById("cruise-room-code"),
+  code: document.getElementById("cruise-code"),
+  players: document.getElementById("cruise-players"),
+  btnSolo: document.getElementById("btn-cruise-solo"),
+  btnHost: document.getElementById("btn-cruise-host"),
+  btnJoin: document.getElementById("btn-cruise-join"),
+  btnLeave: document.getElementById("btn-cruise-leave"),
+  chatLog: document.getElementById("chat-log"),
+  chatInput: document.getElementById("chat-input"),
+  btnSend: document.getElementById("btn-chat-send"),
+  btnClear: document.getElementById("btn-chat-clear"),
+};
+
+const clockEl = {
+  root: document.getElementById("day-clock"),
+  icon: document.getElementById("day-clock-icon"),
+  time: document.getElementById("day-clock-time"),
+  seg: document.getElementById("day-clock-seg"),
+  toggle: document.getElementById("btn-day-toggle"),
+};
+
 function ensureOnline() {
   if (online) return online;
   online = new OnlineRace({
     onChange: renderOnline,
     onCallout: (text, color) => showCallout(text, color),
+    onChat: (entry) => appendChatLine(entry),
     getLocalInfo: () => ({
       id: onlinePlayerId,
       name: (onlineEl.name?.value || onlinePlayerName()).slice(0, 16),
@@ -481,6 +626,10 @@ function renderOnline(snap) {
   }
 
   onlineLastPhase = cdPhase || snap.phase;
+
+  // TAKIL modunda ağ olayları cruise panelini de tazelemeli
+  // (oyuncu katıldı/ayrıldı, oda kuruldu) — yoksa liste 1'de donup kalıyor.
+  if (cruiseUiOpen && online?.cruise) renderCruise();
 }
 
 /** Lobide araç şeridi: sahip olunanlar seçilebilir, kilitliler garajı işaret eder. */
@@ -535,6 +684,130 @@ async function selectOnlineCar(carId) {
     try { await selectCarByIndex(idx, { silent: true }); } catch {}
   }
   showCallout(`🚗 ARACIN: ${CARS_CATALOG[idx].name}`, "#22d3ee");
+}
+
+// ===========================================================================
+// TAKIL MODU (CRUISE) + SOHBET
+// ===========================================================================
+let cruiseUiOpen = false;
+let cruiseSolo = false;   // yarış yok, tek başına serbest sürüş
+
+function openCruiseModal() {
+  ensureOnline();
+  cruiseUiOpen = true;
+  cruiseEl.modal?.classList.remove("hidden");
+  mainMenuEl?.classList.add("hidden");
+  document.body.classList.remove("menu-open");
+  renderCruise();
+}
+
+function closeCruiseModal() {
+  cruiseUiOpen = false;
+  cruiseEl.modal?.classList.add("hidden");
+}
+
+function exitCruise() {
+  closeCruiseModal();
+  const inRoom = online && online.isOnline;
+  if (inRoom || cruiseSolo) startGameWithMode(platformMode);
+  else openMainMenu();
+}
+
+/** Takıl katmanını duruma göre boyar. */
+function renderCruise() {
+  if (!cruiseEl.status) return;
+  const o = online;
+  const inRoom = !!(o && o.isOnline);
+  const where = inRoom ? "Buluşmadasın" : cruiseSolo ? "Tek başına takılıyorsun" : "Takılma yerine hoş geldin";
+
+  cruiseEl.status.textContent = inRoom ? `Buluşma: ${o.roomCode}` : where;
+  cruiseEl.hint.textContent = inRoom
+    ? "Serbest sürüş açık — arabayla gezin, sohbet et. Yarış/geri sayım yok."
+    : cruiseSolo
+      ? "Pistte serbestsin. Buluşma açıp arkadaşlarını çağırabilirsin."
+      : "Yarış yok, baskı yok. Arabayla gezin, sohbet et.";
+  if (cruiseEl.dot) cruiseEl.dot.className = "online-dot " + (inRoom ? "on" : cruiseSolo ? "wait" : "");
+  if (cruiseEl.roomChip && cruiseEl.roomCode) {
+    cruiseEl.roomChip.classList.toggle("hidden", !inRoom);
+    cruiseEl.roomCode.textContent = inRoom ? o.roomCode : "—";
+  }
+  if (cruiseEl.btnLeave) cruiseEl.btnLeave.classList.toggle("hidden", !(inRoom || cruiseSolo));
+  if (cruiseEl.btnSolo) cruiseEl.btnSolo.disabled = inRoom || cruiseSolo;
+
+  // Oyuncu listesi
+  if (cruiseEl.players) {
+    cruiseEl.players.innerHTML = "";
+    const list = inRoom ? o.core.list : [];
+    if (!list.length) {
+      const li = document.createElement("li");
+      li.innerHTML = '<span class="pl-rank">•</span><span class="pl-name">Henüz kimse yok</span>';
+      cruiseEl.players.appendChild(li);
+    } else {
+      for (const p of list) {
+        const li = document.createElement("li");
+        if (p.id === onlinePlayerId) li.className = "me";
+        const car = CARS_CATALOG.find((c) => c.id === p.carId);
+        li.innerHTML =
+          `<span class="pl-rank">${p.isHost ? "👑" : "•"}</span>` +
+          `<span class="pl-name">${escapeHtml(p.name || "Sürücü")}</span>` +
+          (car ? `<span class="pl-tag wait">${escapeHtml(car.name.split(" ")[0])}</span>` : "") +
+          (p.isHost ? '<span class="pl-tag host">ODA</span>' : "");
+        cruiseEl.players.appendChild(li);
+      }
+    }
+  }
+}
+
+/** Sohbete satır ekler (kendi mesajların mor, sistem gri). */
+function appendChatLine(entry) {
+  if (!cruiseEl.chatLog) return;
+  const li = document.createElement("li");
+  if (entry.mine) li.className = "chat-me";
+  const t = new Date(entry.at || Date.now());
+  const hh = String(t.getHours()).padStart(2, "0");
+  const mm = String(t.getMinutes()).padStart(2, "0");
+  li.innerHTML =
+    `<span class="chat-name">${escapeHtml(entry.mine ? "SEN" : entry.name || "Sürücü")}</span>` +
+    escapeHtml(entry.text) +
+    `<span class="chat-time">${hh}:${mm}</span>`;
+  cruiseEl.chatLog.appendChild(li);
+  // Otomatik kaydır
+  cruiseEl.chatLog.scrollTop = cruiseEl.chatLog.scrollHeight;
+  // Menüdeysen yeni mesajı kaçırma
+  if (!cruiseUiOpen && !cruiseSolo) showCallout(`💬 ${entry.name || "Sürücü"}: ${String(entry.text).slice(0, 40)}`, "#a855f7");
+}
+
+function sendChatFromInput() {
+  const o = ensureOnline();
+  const text = (cruiseEl.chatInput?.value || "").trim();
+  if (!text) return;
+  const ok = o.sendChat(text);
+  if (ok && cruiseEl.chatInput) cruiseEl.chatInput.value = "";
+  if (!ok) showCallout("MESAJ GÖNDERİLEMEDİ", "#ef4444");
+}
+
+function startCruiseSolo() {
+  cruiseSolo = true;
+  if (online) online.leave();
+  closeCruiseModal();
+  startGameWithMode(platformMode);
+  showCallout("🅿️ TAKIL MODU — SERBEST SÜRÜŞ", "#a855f7");
+  renderCruise();
+}
+
+/** Saat göstergesini her yarım saniyede bir tazele. */
+function updateClockUI() {
+  if (!clockEl.time) return;
+  clockEl.time.textContent = dayClockText || clockLabelFor(dayPhase);
+  const seg = daySegmentFor(dayPhase);
+  if (clockEl.seg) clockEl.seg.textContent = seg;
+  if (clockEl.icon) {
+    clockEl.icon.textContent = seg === "GECE" ? "🌙" : seg === "GÜNDÜZ" ? "☀️" : seg === "ŞAFAK" ? "🌅" : "🌇";
+  }
+  if (clockEl.toggle) {
+    clockEl.toggle.textContent = dayCycleOn ? "⏸" : "▶";
+    clockEl.toggle.title = dayCycleOn ? "Gündüz/gece döngüsünü duraklat" : "Döngüyü sürdür";
+  }
 }
 
 function showOnlineResults(ranking) {
@@ -609,6 +882,60 @@ onlineEl.name?.addEventListener("change", () => {
   if (v) try { localStorage.setItem(onlineNameKey, v); } catch {}
 });
 
+// --- TAKIL modu butonları ---
+cruiseEl.menuBtn?.addEventListener("click", () => openCruiseModal());
+cruiseEl.close?.addEventListener("click", () => exitCruise());
+cruiseEl.btnSolo?.addEventListener("click", () => startCruiseSolo());
+cruiseEl.btnHost?.addEventListener("click", async () => {
+  const o = ensureOnline();
+  cruiseEl.btnHost.disabled = true;
+  try {
+    await o.startCruise();
+  } finally { cruiseEl.btnHost.disabled = false; }
+  renderCruise();
+  if (o.isOnline) {
+    startGameWithMode(platformMode);
+    showCallout(`🅿️ BULUŞMA ${o.roomCode} — KODU PAYLAŞ`, "#a855f7");
+  }
+});
+cruiseEl.btnJoin?.addEventListener("click", async () => {
+  const o = ensureOnline();
+  const code = (cruiseEl.code?.value || "").trim().toUpperCase();
+  if (code.length < 4) { showCallout("BULUŞMA KODU EN AZ 4 KARAKTER", "#ef4444"); return; }
+  cruiseEl.btnJoin.disabled = true;
+  try {
+    const ok = await o.joinCruise(code);
+    renderCruise();
+    if (ok) {
+      startGameWithMode(platformMode);
+      showCallout(`🅿️ BULUŞMAYA KATILDIN: ${code}`, "#a855f7");
+    } else {
+      showCallout(o.hint || "BULUŞMAYA KATILINAMADI", "#ef4444");
+    }
+  } finally { cruiseEl.btnJoin.disabled = false; }
+});
+cruiseEl.btnLeave?.addEventListener("click", () => {
+  online?.leave();
+  cruiseSolo = false;
+  renderCruise();
+  openMainMenu();
+});
+cruiseEl.btnSend?.addEventListener("click", () => sendChatFromInput());
+cruiseEl.chatInput?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); sendChatFromInput(); }
+});
+cruiseEl.btnClear?.addEventListener("click", () => {
+  if (online) online.chat.length = 0;
+  if (cruiseEl.chatLog) cruiseEl.chatLog.innerHTML = '<li class="chat-sys">Sohbet temizlendi.</li>';
+});
+
+// --- Saat / gündüz-gece ---
+clockEl.toggle?.addEventListener("click", () => {
+  dayCycleOn = !dayCycleOn;
+  updateClockUI();
+  showCallout(dayCycleOn ? "☀️ GÜNDÜZ/GECE DÖNGÜSÜ AÇIK" : "⏸ GÜNDÜZ/GECE DURAKLATILDI", "#fbbf24");
+});
+
 onlineEl.btnHost?.addEventListener("click", async () => {
   const o = ensureOnline();
   onlineEl.btnHost.disabled = true;
@@ -663,6 +990,7 @@ onlineEl.btnStart?.addEventListener("click", () => {
 
 const sound = new SoundEngine();
 
+let uiClockAccum = 0;
 let platformMode = "pc"; // "pc" | "mobile"
 let mainMenuOpen = true;
 let garageOpen = false;
@@ -2024,6 +2352,17 @@ async function bootApplication({ safeMode = false } = {}) {
       physics,
       online: () => online,
       remoteCarIds: () => [...remoteCars.keys()],
+      cruise: () => ({ solo: cruiseSolo, open: cruiseUiOpen, chat: online ? online.chat.length : 0 }),
+      startCruiseSolo,
+      startCruise: (code) => ensureOnline().startCruise(code),
+      joinCruise: (code) => ensureOnline().joinCruise(code),
+      sendChat: (text) => ensureOnline().sendChat(text),
+      getDayState: () => {
+        const snap = _skyTop.clone().lerp(_skyMid, 0.5);
+        return { phase: dayPhase, running: dayCycleOn, clock: dayClockText, segment: daySegmentFor(dayPhase), sunIntensity: sunLight.intensity, exposure: renderer.toneMappingExposure, skyHex: "#" + snap.getHexString() };
+      },
+      setDayPhase: (p) => { dayPhase = ((Number(p) || 0) % 1 + 1) % 1; applyDayPhase(dayPhase); updateClockUI(); },
+      setDayCycle: (on) => { dayCycleOn = !!on; updateClockUI(); },
       remoteCarPositions: () => [...remoteCars.entries()].map(([id, e]) => ({ id, x: e.wrapper.position.x, y: e.wrapper.position.y, z: e.wrapper.position.z })),
       openOnline: openOnlineModal,
       hostRoom: (code) => ensureOnline().hostRoom(code),
@@ -2097,11 +2436,23 @@ function startRenderLoop() {
     updateLoadingClock();
     if (!loadState.assetsReady) return; // menü açılmadan sahne çizilmez
 
+    // Gündüz/gece döngüsü (sahne her açık olduğunda ilerler)
+    updateDayCycle(dt);
+    uiClockAccum += dt;
+    if (uiClockAccum >= 0.4) { uiClockAccum = 0; updateClockUI(); }
+
     const anyOverlayPause = mainMenuOpen || garageOpen || shopOpen;
 
     // --- ONLINE: geri sayım / yarış / sonuç zamanlaması ---
     let raceCanDrive = true;
-    if (online && online.isOnline) {
+    // TAKIL modu: serbest sürüş. Yarış fazı hiç başlamaz, geri sayım/skor yok
+    // — sadece konum yayını + sohbet. Araç her zaman sürülebilir.
+    if (online && online.cruise) {
+      online.update(dt, {
+        pos: { x: physics.x, y: physics.y, z: physics.z, h: physics.heading, car: CARS_CATALOG[currentCarIdx]?.id },
+      });
+      raceCanDrive = true;
+    } else if (online && online.isOnline) {
       const oCore = online.core;
       if (oCore.phase === "countdown") raceCanDrive = false;   // geri sayımda araç kilitli
       if (oCore.phase === "finished") raceCanDrive = false;
