@@ -172,8 +172,16 @@ const makeWallet = () => new Wallet({ allCarIds: ALL_IDS, freeCarIds: [STARTER_C
     ...htmlAndCss.match(/multiplayer/gi) || [],
   ];
   check(mpLeftovers.length === 0, "Multiplayer kalıntısı yok (mp-*, #mp-*, 'multiplayer')", [...new Set(mpLeftovers)].join(", "));
-  check(!/peerjs|PeerJS|room-code|davet/i.test(htmlAndCss), "PeerJS / oda kodu izleri temizlendi");
-  check(!fs.existsSync(path.join(ROOT, "src", "network")), "Çok oyunculu ağ modülü silindi");
+  // v1.9.0'da online yarış GERİ geldi: temizlenmesi gereken şey eski
+  // `mp-*` arayüzü; PeerJS ağ katmanı (src/network/) artık kasıtlı olarak var.
+  check(
+    /id="online-modal"/.test(htmlAndCss) && /id="btn-online"/.test(htmlAndCss),
+    "Online yarış arayüzü menüde ve şablonda mevcut"
+  );
+  check(
+    fs.existsSync(path.join(ROOT, "src", "network", "OnlineRace.js")),
+    "Ağ katmanı yerinde (src/network/OnlineRace.js)"
+  );
 }
 
 // ---------- 3) Uçtan uca: menü → mağaza → kod → satın alma ----------

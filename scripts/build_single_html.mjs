@@ -14,6 +14,8 @@ async function buildSingleHtml() {
     build: {
       write: false,
       minify: true,
+      // peerjs → tarayıcıda WebRTC/PeerJS; Node hedefli paketleri (ws, wrtc) çekmesin
+      target: "es2020",
       lib: {
         entry: path.join(ROOT, "src", "main.js"),
         name: "HotDriftApp",

@@ -1667,3 +1667,184 @@ body.mode-mobile #hud-bottom-right {
   border-radius: 999px;
   padding: 2px 7px;
 }
+
+/* =====================================================================
+   ONLINE YARIŞ — lobi, geri sayım, yarış HUD'ı
+   ===================================================================== */
+.menu-big-btn.online-btn { border-color: rgba(34, 211, 238, 0.55); }
+.menu-big-btn.online-btn .mbb-icon { filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.8)); }
+
+.online-overlay {
+  position: fixed; inset: 0; z-index: 220;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(4, 8, 16, 0.78);
+  backdrop-filter: blur(6px);
+  overflow-y: auto;
+}
+.online-overlay.hidden { display: none; }
+
+.online-card {
+  width: min(520px, 100%);
+  background: linear-gradient(160deg, #0b1424 0%, #0a1020 60%, #0d1a2b 100%);
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  border-radius: 18px;
+  padding: 18px 18px 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #e6f1ff;
+}
+.online-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.online-kicker { font-size: 11px; letter-spacing: 2px; color: #22d3ee; font-weight: 800; }
+.online-head h2 { margin: 4px 0 0; font-size: 20px; letter-spacing: 0.5px; }
+.online-close {
+  background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #cfe3ff; width: 34px; height: 34px; border-radius: 10px; cursor: pointer; font-size: 15px;
+}
+.online-close:hover { background: rgba(239, 68, 68, 0.25); }
+
+.online-status-row { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; font-size: 13px; flex-wrap: wrap; }
+.online-dot { width: 9px; height: 9px; border-radius: 50%; background: #64748b; box-shadow: 0 0 0 3px rgba(100, 116, 139, 0.2); }
+.online-dot.on { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22); }
+.online-dot.wait { background: #fbbf24; box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.22); }
+.online-dot.err { background: #ef4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.22); }
+.online-room-chip {
+  margin-left: auto; font-size: 11px; letter-spacing: 1px; color: #9ad9ff;
+  background: rgba(34, 211, 238, 0.12); border: 1px solid rgba(34, 211, 238, 0.35);
+  padding: 3px 9px; border-radius: 999px;
+}
+.online-room-chip.hidden { display: none; }
+.online-room-chip b { color: #fff; letter-spacing: 2px; }
+.online-hint { font-size: 12px; color: #94a8c4; margin: 6px 0 12px; min-height: 16px; line-height: 1.45; }
+
+.online-label { display: block; font-size: 10px; letter-spacing: 2px; color: #7f95b3; margin: 0 0 5px; font-weight: 700; }
+.online-input {
+  width: 100%; padding: 11px 12px; border-radius: 10px; font-size: 14px; color: #fff;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14);
+  outline: none; font-family: inherit;
+}
+.online-input:focus { border-color: rgba(34, 211, 238, 0.7); box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.15); }
+.code-input { text-transform: uppercase; letter-spacing: 4px; font-weight: 800; text-align: center; }
+
+.online-actions { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
+.online-btn {
+  flex: 1 1 auto; min-width: 120px; padding: 12px 14px; border-radius: 11px; cursor: pointer;
+  font-size: 13px; font-weight: 800; letter-spacing: 0.4px; color: #e6f1ff;
+  background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.16);
+  transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.online-btn:hover:not(:disabled) { transform: translateY(-1px); background: rgba(255, 255, 255, 0.12); }
+.online-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.online-btn.primary { background: linear-gradient(135deg, #0ea5e9, #2563eb); border-color: transparent; }
+.online-btn.accent { background: linear-gradient(135deg, #f59e0b, #f97316); border-color: transparent; color: #16130a; }
+.online-btn.ghost { background: transparent; border-color: rgba(255, 255, 255, 0.2); color: #9fb6d4; flex: 0 0 auto; }
+.online-btn.hidden { display: none; }
+
+.online-join-row { display: flex; gap: 8px; margin-top: 10px; align-items: stretch; }
+.online-join-row .online-btn { flex: 0 0 auto; min-width: 96px; }
+.online-join-row .code-input { flex: 1 1 auto; }
+
+.online-lobby.hidden, .online-entry.hidden { display: none; }
+.online-players { list-style: none; margin: 10px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.online-players li {
+  display: flex; align-items: center; gap: 9px; padding: 9px 11px; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); font-size: 13px;
+}
+.online-players li.me { border-color: rgba(34, 211, 238, 0.5); background: rgba(34, 211, 238, 0.09); }
+.online-players .pl-rank { font-weight: 900; color: #fbbf24; min-width: 22px; }
+.online-players .pl-name { font-weight: 800; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.online-players .pl-tag { font-size: 10px; letter-spacing: 1px; padding: 2px 7px; border-radius: 999px; }
+.online-players .pl-tag.host { background: rgba(251, 191, 36, 0.18); color: #fbbf24; }
+.online-players .pl-tag.ready { background: rgba(34, 197, 94, 0.18); color: #4ade80; }
+.online-players .pl-tag.wait { background: rgba(148, 163, 184, 0.18); color: #94a3b8; }
+.online-players .pl-score { font-variant-numeric: tabular-nums; font-weight: 800; color: #7dd3fc; }
+.online-foot { font-size: 11px; color: #6f86a6; text-align: center; margin: 4px 0 0; }
+
+/* --- Geri sayım --- */
+.online-countdown {
+  position: fixed; inset: 0; z-index: 260; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; pointer-events: none;
+  background: radial-gradient(circle at center, rgba(6, 12, 24, 0.55), rgba(3, 6, 12, 0.86));
+}
+.online-countdown.hidden { display: none; }
+.online-countdown-num {
+  font-size: clamp(90px, 26vw, 190px); font-weight: 900; line-height: 1;
+  color: #fff; text-shadow: 0 0 40px rgba(34, 211, 238, 0.85), 0 8px 0 rgba(0, 0, 0, 0.35);
+  animation: cdPop 0.9s ease-out;
+}
+.online-countdown-num.go { color: #22c55e; text-shadow: 0 0 50px rgba(34, 197, 94, 0.9); }
+@keyframes cdPop {
+  0% { transform: scale(1.9); opacity: 0; }
+  35% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.94); opacity: 0.9; }
+}
+.online-countdown-sub { margin-top: 10px; font-size: 13px; letter-spacing: 6px; color: #9ad9ff; font-weight: 700; }
+
+/* --- Yarış HUD --- */
+.online-race-hud {
+  position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 160;
+  display: flex; gap: 10px; align-items: flex-start; pointer-events: none;
+}
+.online-race-hud.hidden { display: none; }
+.orh-time {
+  display: flex; flex-direction: column; align-items: center; padding: 7px 14px; border-radius: 12px;
+  background: rgba(6, 12, 24, 0.72); border: 1px solid rgba(34, 211, 238, 0.35);
+  backdrop-filter: blur(6px);
+}
+.orh-time small { font-size: 9px; letter-spacing: 2px; color: #7dd3fc; }
+.orh-time strong { font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; color: #fff; }
+.orh-list {
+  list-style: none; margin: 0; padding: 7px 10px; border-radius: 12px; min-width: 150px;
+  background: rgba(6, 12, 24, 0.72); border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(6px); display: flex; flex-direction: column; gap: 3px;
+}
+.orh-list li { display: flex; gap: 7px; font-size: 11px; color: #cfdff2; align-items: center; }
+.orh-list li.me { color: #7dd3fc; font-weight: 800; }
+.orh-list .r { min-width: 14px; color: #fbbf24; font-weight: 900; }
+.orh-list .n { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 96px; }
+.orh-list .s { font-variant-numeric: tabular-nums; font-weight: 800; }
+
+/* --- Sonuçlar --- */
+.online-card.results { text-align: center; }
+.online-results-list { list-style: none; margin: 14px 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.online-results-list li {
+  display: flex; align-items: center; gap: 10px; padding: 11px 13px; border-radius: 11px;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 14px; color: #e6f1ff;
+}
+.online-results-list li.me { border-color: rgba(34, 211, 238, 0.55); background: rgba(34, 211, 238, 0.1); }
+.online-results-list .r { font-size: 18px; font-weight: 900; min-width: 34px; }
+.online-results-list .n { flex: 1 1 auto; text-align: left; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.online-results-list .s { font-weight: 900; color: #fbbf24; font-variant-numeric: tabular-nums; }
+.online-results-list .c { font-size: 10px; color: #7f95b3; }
+
+/* Mobil */
+@media (max-width: 560px) {
+  .online-card { padding: 14px; border-radius: 14px; }
+  .online-head h2 { font-size: 17px; }
+  .online-btn { min-width: 100%; }
+  .online-join-row .online-btn { min-width: 88px; flex: 0 0 88px; }
+  .orh-list { min-width: 116px; }
+  .orh-list .n { max-width: 66px; }
+}
+
+/* --- Online lobi: araç seçimi --- */
+.online-carpick { margin: 4px 0 10px; }
+.online-carpick-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px;
+}
+.online-car-current { font-size: 11px; font-weight: 800; letter-spacing: .04em; color: #22d3ee; }
+.online-car-list {
+  display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px;
+  scrollbar-width: thin; scroll-snap-type: x proximity;
+}
+.online-car-btn {
+  flex: 0 0 auto; scroll-snap-align: start; width: 92px; padding: 8px 6px;
+  background: rgba(12, 18, 28, .82); border: 1px solid rgba(120, 160, 200, .28);
+  border-radius: 10px; color: #cbd5e1; cursor: pointer; text-align: left;
+  font-family: inherit; transition: border-color .15s, transform .15s, background .15s;
+}
+.online-car-btn:hover { transform: translateY(-2px); border-color: rgba(34, 211, 238, .55); }
+.online-car-btn.on { border-color: #22d3ee; background: rgba(34, 211, 238, .14); box-shadow: 0 0 0 1px rgba(34, 211, 238, .5) inset; }
+.online-car-btn.locked { opacity: .42; cursor: not-allowed; }
+.online-car-btn .ocb-name { display: block; font-size: 10px; font-weight: 800; line-height: 1.25; margin-bottom: 3px; }
+.online-car-btn .ocb-meta { display: block; font-size: 9px; letter-spacing: .05em; color: #7c8da4; }
+.online-car-btn.on .ocb-meta { color: #22d3ee; }

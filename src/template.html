@@ -74,6 +74,15 @@
             <span class="mbb-go">▶</span>
           </button>
 
+          <button id="btn-online" class="menu-big-btn online-btn" type="button">
+            <span class="mbb-icon">🌐</span>
+            <span class="mbb-text">
+              <strong>ONLINE</strong>
+              <small id="online-menu-hint">Oda kur · katıl · rastgele eşleş</small>
+            </span>
+            <span class="mbb-go">→</span>
+          </button>
+
           <button id="btn-open-shop-2" class="menu-big-btn shop-btn" type="button">
             <span class="mbb-icon">🏪</span>
             <span class="mbb-text">
@@ -110,7 +119,7 @@
           <div class="menu-car-preview-bar wallet-bar">
             <span class="bar-label">PARA:</span>
             <strong id="menu-money">15.000 ₺</strong>
-            <span id="menu-garage-count" class="garage-count">1/13 ARAÇ</span>
+            <span id="menu-garage-count" class="garage-count">1/14 ARAÇ</span>
           </div>
 
           <div class="menu-car-preview-bar">
@@ -137,7 +146,7 @@
           <span class="key-pill pc-only-inline">E</span>
           <span class="key-pill mobile-only-inline">🚗</span>
           <div class="garage-trigger-text">
-            <small>ARABA SEÇ • 10 EFSANE</small>
+            <small>ARABA SEÇ • 14 EFSANE</small>
             <strong id="hud-car-name">Nissan Skyline GT-R R34</strong>
           </div>
         </button>
@@ -281,7 +290,7 @@
       <div class="garage-container">
         <div class="garage-header">
           <div>
-            <span class="garage-kicker">🔥 HOT DRİFT GARAJI • 10 EFSANE DRİFT ARACI</span>
+            <span class="garage-kicker">🔥 HOT DRİFT GARAJI • 14 EFSANE DRİFT ARACI</span>
             <h2>ARABA SEÇİM EKRANI</h2>
             <p class="pc-only-block">
               <kbd>E</kbd> tuşuna basarak sıradaki araca geçebilir, <kbd>1-0</kbd> veya kartlara tıklayarak seçebilirsiniz.
@@ -353,7 +362,84 @@
       ana menü çok daha hızlı açılır. (Eski sürümde 47 MB varlık JS'ten önce
       geldiği için ekran donuyormuş gibi görünüyordu.)
     -->
+    <!-- ================= ONLINE LOBİ + YARIŞ ================= -->
+    <div id="online-modal" class="online-overlay hidden">
+      <div class="online-card">
+        <div class="online-head">
+          <div>
+            <span class="online-kicker">🌐 ONLINE YARIŞ</span>
+            <h2 id="online-title">ODA KUR YA DA KATIL</h2>
+          </div>
+          <button id="btn-online-close" class="online-close" type="button" aria-label="Kapat">✕</button>
+        </div>
+
+        <div class="online-status-row">
+          <span id="online-status-dot" class="online-dot"></span>
+          <strong id="online-status">Çevrimdışı</strong>
+          <span id="online-room-chip" class="online-room-chip hidden">ODA: <b id="online-room-code">—</b></span>
+        </div>
+        <p id="online-hint" class="online-hint"></p>
+
+        <!-- Giriş: isim + oda -->
+        <div id="online-entry" class="online-entry">
+          <label class="online-label" for="online-name">SÜRÜCÜ ADIN</label>
+          <input id="online-name" class="online-input" type="text" maxlength="16" placeholder="Örn: DriftKingTR" />
+
+          <div class="online-actions">
+            <button id="btn-host" class="online-btn primary" type="button">🏁 ODA KUR</button>
+            <button id="btn-quick" class="online-btn accent" type="button">🎲 RASTGELE KATIL</button>
+          </div>
+
+          <div class="online-join-row">
+            <input id="online-code" class="online-input code-input" type="text" maxlength="6" placeholder="ODA KODU" />
+            <button id="btn-join" class="online-btn" type="button">KATIL →</button>
+          </div>
+          <button id="btn-online-cancel-search" class="online-btn ghost hidden" type="button">ARAMAYI İPTAL ET</button>
+        </div>
+
+        <!-- Lobi: oyuncular -->
+        <div id="online-lobby" class="online-lobby hidden">
+          <div class="online-carpick">
+            <div class="online-carpick-head">
+              <label class="online-label">ARACINI SEÇ</label>
+              <span id="online-car-current" class="online-car-current">—</span>
+            </div>
+            <div id="online-car-list" class="online-car-list"></div>
+          </div>
+          <div class="online-actions">
+            <button id="btn-ready" class="online-btn primary" type="button">✓ HAZIRIM</button>
+            <button id="btn-start-race" class="online-btn accent hidden" type="button">🏁 YARIŞI BAŞLAT</button>
+          </div>
+          <ul id="online-players" class="online-players"></ul>
+          <p class="online-foot">Yarış 90 saniye · en yüksek drift skoru kazanır</p>
+        </div>
+
+        <button id="btn-online-leave" class="online-btn ghost hidden" type="button">ODADAN AYRIL</button>
+      </div>
+    </div>
+
+    <!-- Geri sayım katmanı (tam ekran) -->
+    <div id="online-countdown" class="online-countdown hidden">
+      <div id="online-countdown-num" class="online-countdown-num">3</div>
+      <div id="online-countdown-sub" class="online-countdown-sub">HAZIR OL</div>
+    </div>
+
+    <!-- Yarış HUD'ı: süre + sıralama -->
+    <div id="online-race-hud" class="online-race-hud hidden">
+      <div class="orh-time"><small>KALAN</small><strong id="online-time">1:30</strong></div>
+      <ol id="online-race-standings" class="orh-list"></ol>
+    </div>
+
+    <!-- Yarış sonucu -->
+    <div id="online-results" class="online-overlay hidden">
+      <div class="online-card results">
+        <h2 id="online-results-title">SONUÇLAR</h2>
+        <ol id="online-results-list" class="online-results-list"></ol>
+        <button id="btn-online-results-close" class="online-btn primary" type="button">TAMAM</button>
+      </div>
+    </div>
     <!-- INLINE_JS -->
     <!-- EMBEDDED_ASSETS -->
-  </body>
+  
+</body>
 </html>

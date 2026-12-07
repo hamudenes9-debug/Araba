@@ -15,6 +15,8 @@ import { DriftPhysics } from "./physics/DriftPhysics.js";
 import { DriftVFX } from "./vfx/DriftVFX.js";
 import { SoundEngine } from "./audio/SoundEngine.js";
 import { Wallet, STARTER_CAR_ID } from "./game/Economy.js";
+import { OnlineRace } from "./network/OnlineRace.js";
+import { medalFor, shortScore, RACE } from "./network/RaceCore.js";
 import { buildFallbackCarModel, proceduralWheels } from "./game/ProceduralCar.js";
 
 // --- Dayanıklı Varlık Yükleyici (gömülü + ağ + zaman aşımı) ---
@@ -282,6 +284,382 @@ let shopOpen = false;
 let sessionEarned = 0;      // bu oturumda kazanılan para
 let lastBankedScore = 0;    // physics.totalScore ile senkron için
 let moneySaveAccum = 0;
+
+// ---------------------------------------------------------------------------
+// ONLINE YARIŞ — lobi, geri sayım, yarış (PeerJS/WebRTC, sunucu gerekmez)
+// ---------------------------------------------------------------------------
+let online = null;                 // OnlineRace örneği
+let onlineLobbyOpen = false;       // lobi ekranı açık mı
+let onlineCountdownActive = false; // geri sayım katmanı görünür mü
+let onlineRaceHudShown = false;
+let onlineResultsShown = false;
+let onlineLastPhase = "idle";
+let onlineStartScore = 0;          // yarış başında sıfırlamak için
+let onlineBestSpeed = 0;
+const onlineNameKey = "hot_drift_online_name_v1";
+
+/** Kalıcı sürücü adı (yoksa rastgele üret) */
+function onlinePlayerName() {
+  try {
+    const saved = localStorage.getItem(onlineNameKey);
+    if (saved && saved.trim()) return saved.trim().slice(0, 16);
+  } catch {}
+  const name = "Sürücü" + Math.floor(10 + Math.random() * 89);
+  try { localStorage.setItem(onlineNameKey, name); } catch {}
+  return name;
+}
+
+/** Kararlı oyuncu kimliği (sekme başına 1) */
+const onlinePlayerId = "p_" + Math.random().toString(36).slice(2, 9);
+
+const onlineEl = {
+  modal: document.getElementById("online-modal"),
+  close: document.getElementById("btn-online-close"),
+  status: document.getElementById("online-status"),
+  dot: document.getElementById("online-status-dot"),
+  hint: document.getElementById("online-hint"),
+  roomChip: document.getElementById("online-room-chip"),
+  roomCode: document.getElementById("online-room-code"),
+  entry: document.getElementById("online-entry"),
+  lobby: document.getElementById("online-lobby"),
+  carList: document.getElementById("online-car-list"),
+  carCurrent: document.getElementById("online-car-current"),
+  name: document.getElementById("online-name"),
+  code: document.getElementById("online-code"),
+  players: document.getElementById("online-players"),
+  btnHost: document.getElementById("btn-host"),
+  btnQuick: document.getElementById("btn-quick"),
+  btnJoin: document.getElementById("btn-join"),
+  btnCancelSearch: document.getElementById("btn-online-cancel-search"),
+  btnReady: document.getElementById("btn-ready"),
+  btnStart: document.getElementById("btn-start-race"),
+  btnLeave: document.getElementById("btn-online-leave"),
+  countdown: document.getElementById("online-countdown"),
+  countdownNum: document.getElementById("online-countdown-num"),
+  countdownSub: document.getElementById("online-countdown-sub"),
+  raceHud: document.getElementById("online-race-hud"),
+  time: document.getElementById("online-time"),
+  standings: document.getElementById("online-race-standings"),
+  results: document.getElementById("online-results"),
+  resultsList: document.getElementById("online-results-list"),
+  resultsTitle: document.getElementById("online-results-title"),
+  resultsClose: document.getElementById("btn-online-results-close"),
+  menuBtn: document.getElementById("btn-online"),
+};
+
+function ensureOnline() {
+  if (online) return online;
+  online = new OnlineRace({
+    onChange: renderOnline,
+    onCallout: (text, color) => showCallout(text, color),
+    getLocalInfo: () => ({
+      id: onlinePlayerId,
+      name: (onlineEl.name?.value || onlinePlayerName()).slice(0, 16),
+      carId: CARS_CATALOG[currentCarIdx]?.id || null,
+    }),
+  });
+  return online;
+}
+
+/** Lobi/yarış durumunu ekrana yazar (OnlineRace.onChange). */
+function renderOnline(snap) {
+  if (!snap) return;
+  const { phase, players = [], countdown, timeLeftMs, ranking = [] } = snap;
+  const onlineNow = phase === "online" || phase === "in-game" || snap.phase === "online";
+  const connected = !!snap.role && snap.role !== "offline" && (snap.phase === "online" || snap.core?.phase);
+  const inRoom = snap.role === "host" || snap.role === "client";
+
+  // Durum çubuğu
+  if (onlineEl.status) onlineEl.status.textContent = snap.statusText || "Çevrimdışı";
+  if (onlineEl.hint) onlineEl.hint.textContent = snap.hint || "";
+  if (onlineEl.dot) {
+    const cls = snap.phase === "failed" ? "err" : inRoom ? "on" : snap.phase === "signaling" || snap.phase === "joining" ? "wait" : "";
+    onlineEl.dot.className = "online-dot " + cls;
+  }
+  if (onlineEl.roomChip && onlineEl.roomCode) {
+    const code = snap.roomCode || "";
+    onlineEl.roomChip.classList.toggle("hidden", !code || !inRoom);
+    onlineEl.roomCode.textContent = code || "—";
+  }
+
+  // Giriş / lobi görünürlüğü
+  const showLobby = inRoom;
+  onlineEl.entry?.classList.toggle("hidden", showLobby);
+  onlineEl.lobby?.classList.toggle("hidden", !showLobby);
+  onlineEl.btnLeave?.classList.toggle("hidden", !inRoom);
+  onlineEl.btnCancelSearch?.classList.toggle("hidden", !(snap.phase === "joining"));
+  if (onlineEl.btnQuick) onlineEl.btnQuick.disabled = snap.phase === "signaling" || snap.phase === "joining";
+
+  // Oyuncu listesi
+  if (onlineEl.players) {
+    const rank = new Map(ranking.map((p, i) => [p.id, i + 1]));
+    onlineEl.players.innerHTML = "";
+    for (const p of players) {
+      const li = document.createElement("li");
+      if (p.id === onlinePlayerId) li.className = "me";
+      const car = CARS_CATALOG.find((c) => c.id === p.carId);
+      const isRace = snap.core?.phase === "racing" || phase === "racing";
+      li.innerHTML =
+        `<span class="pl-rank">${isRace ? (rank.get(p.id) || "-") : p.isHost ? "👑" : "•"}</span>` +
+        `<span class="pl-name">${escapeHtml(p.name || "Sürücü")}</span>` +
+        (car ? `<span class="pl-tag wait">${escapeHtml(car.name.split(" ")[0])}</span>` : "") +
+        (p.isHost ? '<span class="pl-tag host">ODA</span>' : "") +
+        (p.ready ? '<span class="pl-tag ready">HAZIR</span>' : '<span class="pl-tag wait">BEKLİYOR</span>') +
+        (isRace ? `<span class="pl-score">${shortScore(p.score)}</span>` : "");
+      onlineEl.players.appendChild(li);
+    }
+  }
+
+  // Araç seçimi (lobide)
+  const me = players.find((p) => p.id === onlinePlayerId);
+  renderOnlineCars(snap, me);
+
+  // HAZIRIM / BAŞLAT
+  if (onlineEl.btnReady) {
+    onlineEl.btnReady.textContent = me?.ready ? "✓ HAZIR (iptal)" : "✓ HAZIRIM";
+    onlineEl.btnReady.classList.toggle("primary", !me?.ready);
+    onlineEl.btnReady.disabled = snap.core?.phase === "racing" || snap.core?.phase === "countdown";
+  }
+  if (onlineEl.btnStart) {
+    const canStart = snap.role === "host" && (snap.core?.phase === "lobby" || !snap.core?.phase) && players.length >= 1;
+    onlineEl.btnStart.classList.toggle("hidden", !canStart);
+  }
+
+  // Geri sayım katmanı
+  const cdPhase = snap.core?.phase;
+  if (cdPhase === "countdown") {
+    onlineLobbyOpen = false;
+    closeOnlineModal();
+    onlineCountdownActive = true;
+    onlineEl.countdown?.classList.remove("hidden");
+    const num = countdown ?? 3;
+    if (onlineEl.countdownNum) {
+      onlineEl.countdownNum.textContent = num > 0 ? String(num) : "GO!";
+      onlineEl.countdownNum.classList.toggle("go", num <= 0);
+      // animasyonu yeniden tetikle
+      onlineEl.countdownNum.style.animation = "none";
+      void onlineEl.countdownNum.offsetWidth;
+      onlineEl.countdownNum.style.animation = "";
+    }
+    if (onlineEl.countdownSub) onlineEl.countdownSub.textContent = num > 0 ? "HAZIR OL" : "GAZLA!";
+  } else if (onlineCountdownActive) {
+    onlineCountdownActive = false;
+    onlineEl.countdown?.classList.add("hidden");
+  }
+
+  // Yarış HUD'ı
+  const racing = cdPhase === "racing";
+  onlineEl.raceHud?.classList.toggle("hidden", !racing);
+  onlineRaceHudShown = racing;
+  if (racing) {
+    if (onlineEl.time) {
+      const ms = Math.max(0, timeLeftMs || 0);
+      const m = Math.floor(ms / 60000);
+      const sec = Math.floor((ms % 60000) / 1000);
+      onlineEl.time.textContent = `${m}:${String(sec).padStart(2, "0")}`;
+    }
+    if (onlineEl.standings) {
+      onlineEl.standings.innerHTML = "";
+      ranking.slice(0, 8).forEach((p, i) => {
+        const li = document.createElement("li");
+        if (p.id === onlinePlayerId) li.className = "me";
+        li.innerHTML = `<span class="r">${medalFor(i + 1)}</span><span class="n">${escapeHtml(p.name)}</span><span class="s">${shortScore(p.score)}</span>`;
+        onlineEl.standings.appendChild(li);
+      });
+    }
+  }
+
+  // Sonuç ekranı
+  if (cdPhase === "finished" && !onlineResultsShown) {
+    onlineResultsShown = true;
+    showOnlineResults(ranking);
+  }
+  if (cdPhase !== "finished" && onlineResultsShown) {
+    onlineResultsShown = false;
+    onlineEl.results?.classList.add("hidden");
+  }
+
+  onlineLastPhase = cdPhase || snap.phase;
+}
+
+/** Lobide araç şeridi: sahip olunanlar seçilebilir, kilitliler garajı işaret eder. */
+function renderOnlineCars(snap, me) {
+  const list = onlineEl.carList;
+  if (!list) return;
+  const inRoom = snap.role === "host" || snap.role === "client";
+  if (!inRoom) { list.innerHTML = ""; return; }
+  const currentId = me?.carId || CARS_CATALOG[currentCarIdx]?.id || null;
+  const currentCar = CARS_CATALOG.find((c) => c.id === currentId);
+  if (onlineEl.carCurrent) {
+    onlineEl.carCurrent.textContent = (currentCar?.name || "SEÇİLMEDİ").toUpperCase();
+  }
+  // Aynı listeyi her karede yeniden kurmamak için imza karşılaştırması
+  const sig = `${currentId}|${CARS_CATALOG.length}|${wallet ? wallet.owned.size : 0}|${snap.core?.phase}`;
+  if (list.dataset.sig === sig) return;
+  list.dataset.sig = sig;
+  list.innerHTML = "";
+  const raceLocked = snap.core?.phase === "racing" || snap.core?.phase === "countdown";
+  for (const car of CARS_CATALOG) {
+    const owned = !wallet || wallet.owns(car.id);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "online-car-btn" + (car.id === currentId ? " on" : "") + (owned ? "" : " locked");
+    btn.dataset.carId = car.id;
+    btn.disabled = raceLocked || !owned;
+    btn.innerHTML =
+      `<span class="ocb-name">${escapeHtml(car.name.replace(/^(Nissan|Toyota|Mazda|BMW|Mitsubishi|Honda|Porsche|Subaru|Tofaş|Ford)\s+/, ""))}</span>` +
+      `<span class="ocb-meta">${owned ? escapeHtml(car.stats?.power || "") : "KİLİTLİ"}</span>`;
+    btn.title = owned ? car.name : `${car.name} — garajdan satın al`;
+    btn.addEventListener("click", () => selectOnlineCar(car.id));
+    list.appendChild(btn);
+  }
+}
+
+/** Lobide araç değiştir: ağa bildir + aracı yükle (yarış başlamadıysa). */
+async function selectOnlineCar(carId) {
+  const o = ensureOnline();
+  if (!o.isOnline) return;
+  if (o.core.phase === "racing" || o.core.phase === "countdown") {
+    showCallout("YARIŞ SIRASINDA ARAÇ DEĞİŞTİRİLEMEZ", "#ef4444");
+    return;
+  }
+  const idx = CARS_CATALOG.findIndex((c) => c.id === carId);
+  if (idx < 0) return;
+  if (wallet && !wallet.owns(carId)) {
+    showCallout("BU ARAÇ KİLİTLİ — GARAJDAN AL", "#ef4444");
+    return;
+  }
+  o.setLocalCar(carId);
+  if (idx !== currentCarIdx) {
+    try { await selectCarByIndex(idx, { silent: true }); } catch {}
+  }
+  showCallout(`🚗 ARACIN: ${CARS_CATALOG[idx].name}`, "#22d3ee");
+}
+
+function showOnlineResults(ranking) {
+  if (!onlineEl.results) return;
+  onlineEl.resultsList.innerHTML = "";
+  ranking.forEach((p, i) => {
+    const car = CARS_CATALOG.find((c) => c.id === p.carId);
+    const li = document.createElement("li");
+    if (p.id === onlinePlayerId) li.className = "me";
+    li.innerHTML =
+      `<span class="r">${medalFor(i + 1)}</span>` +
+      `<span class="n">${escapeHtml(p.name)}<br><span class="c">${car ? escapeHtml(car.name) : ""} · EN İYİ SERİ x${p.bestCombo || 0}</span></span>` +
+      `<span class="s">${(p.score || 0).toLocaleString("tr-TR")}</span>`;
+    onlineEl.resultsList.appendChild(li);
+  });
+  onlineEl.resultsTitle.textContent = ranking[0]?.id === onlinePlayerId ? "🏆 KAZANDIN!" : "SONUÇLAR";
+  onlineEl.results.classList.remove("hidden");
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// --- Lobi aç/kapat ---------------------------------------------------------
+function openOnlineModal() {
+  ensureOnline();
+  onlineLobbyOpen = true;
+  onlineEl.modal?.classList.remove("hidden");
+  if (onlineEl.name && !onlineEl.name.value) onlineEl.name.value = onlinePlayerName();
+  if (onlineEl.code) onlineEl.code.value = "";
+  mainMenuEl?.classList.add("hidden");
+  document.body.classList.remove("menu-open");
+  renderOnline(online.getSnapshotSafe ? online.getSnapshotSafe() : online.core.snapshot());
+  onlineEl.name?.focus();
+}
+
+function closeOnlineModal() {
+  onlineLobbyOpen = false;
+  onlineEl.modal?.classList.add("hidden");
+}
+
+/** Lobi kapatılınca: odada kalıyorsak oyuna dön, değilsek menü */
+function exitOnlineLobby() {
+  closeOnlineModal();
+  const inRoom = online && online.role !== "offline";
+  if (inRoom) {
+    startGameWithMode(platformMode);
+    showCallout("🌐 ONLINE ODADASIN — YARIŞI BEKLE", "#22d3ee");
+  } else {
+    openMainMenu();
+  }
+}
+
+// --- Butonlar --------------------------------------------------------------
+onlineEl.menuBtn?.addEventListener("click", () => openOnlineModal());
+onlineEl.close?.addEventListener("click", () => exitOnlineLobby());
+onlineEl.btnLeave?.addEventListener("click", () => {
+  online?.leave();
+  closeOnlineModal();
+  onlineEl.results?.classList.add("hidden");
+  onlineEl.raceHud?.classList.add("hidden");
+  onlineEl.countdown?.classList.add("hidden");
+  openMainMenu();
+});
+onlineEl.resultsClose?.addEventListener("click", () => {
+  onlineEl.results?.classList.add("hidden");
+  openOnlineModal();
+});
+
+onlineEl.name?.addEventListener("change", () => {
+  const v = (onlineEl.name.value || "").trim().slice(0, 16);
+  if (v) try { localStorage.setItem(onlineNameKey, v); } catch {}
+});
+
+onlineEl.btnHost?.addEventListener("click", async () => {
+  const o = ensureOnline();
+  onlineEl.btnHost.disabled = true;
+  try { await o.hostRoom(); } finally { onlineEl.btnHost.disabled = false; }
+});
+
+onlineEl.btnQuick?.addEventListener("click", async () => {
+  const o = ensureOnline();
+  onlineEl.btnQuick.disabled = true;
+  startGameWithMode(platformMode); // aramada pist görünsün
+  try { await o.quickMatch(); } finally { onlineEl.btnQuick.disabled = false; }
+  if (o.isOnline) {
+    closeOnlineModal();
+    showCallout("🎲 EŞLEŞME TAMAM — ODADASIN", "#22d3ee");
+  }
+});
+
+onlineEl.btnJoin?.addEventListener("click", async () => {
+  const o = ensureOnline();
+  const code = (onlineEl.code.value || "").trim().toUpperCase();
+  if (code.length < 4) {
+    showCallout("ODA KODU EN AZ 4 KARAKTER", "#ef4444");
+    return;
+  }
+  onlineEl.btnJoin.disabled = true;
+  try {
+    const ok = await o.joinRoom(code);
+    if (ok) {
+      closeOnlineModal();
+      startGameWithMode(platformMode);
+      showCallout(`✅ ODAYA KATILDIN: ${code}`, "#22c55e");
+    }
+  } finally { onlineEl.btnJoin.disabled = false; }
+});
+
+onlineEl.btnCancelSearch?.addEventListener("click", () => {
+  online?.cancelSearch();
+  showCallout("ARAMA İPTAL EDİLDİ", "#94a3b8");
+});
+
+onlineEl.btnReady?.addEventListener("click", () => {
+  const o = ensureOnline();
+  const me = o.core.players.get(onlinePlayerId);
+  const next = !me?.ready;
+  o.setReady(next);
+  if (next) showCallout("✓ HAZIR — ODA SAHİBİNİ BEKLE", "#22c55e");
+});
+
+onlineEl.btnStart?.addEventListener("click", () => {
+  online?.forceStart();
+});
+
 const sound = new SoundEngine();
 
 let platformMode = "pc"; // "pc" | "mobile"
@@ -1554,6 +1932,11 @@ async function bootApplication({ safeMode = false } = {}) {
 
     window.__HOT_DRIFT__ = {
       physics,
+      online: () => online,
+      openOnline: openOnlineModal,
+      hostRoom: (code) => ensureOnline().hostRoom(code),
+      joinRoom: (code) => ensureOnline().joinRoom(code),
+      quickMatch: () => ensureOnline().quickMatch(),
       wallet,
       catalog: CARS_CATALOG,
       selectCarByIndex,
@@ -1623,7 +2006,35 @@ function startRenderLoop() {
     if (!loadState.assetsReady) return; // menü açılmadan sahne çizilmez
 
     const anyOverlayPause = mainMenuOpen || garageOpen || shopOpen;
-    if (!anyOverlayPause) {
+
+    // --- ONLINE: geri sayım / yarış / sonuç zamanlaması ---
+    let raceCanDrive = true;
+    if (online && online.isOnline) {
+      const oCore = online.core;
+      if (oCore.phase === "countdown") raceCanDrive = false;   // geri sayımda araç kilitli
+      if (oCore.phase === "finished") raceCanDrive = false;
+      // Yarış başlarken skoru sıfırla ve aracı piste koy
+      if (onlineLastPhase !== "racing" && oCore.phase === "racing") {
+        onlineStartScore = physics.totalScore;
+        onlineBestSpeed = 0;
+        const preset = trackMeta?.presets?.[0] || trackMeta?.spawn;
+        if (preset) { physics.respawn(preset); vfx?.resetSkidHistory(); camInitialized = false; }
+      }
+      const kmh = Math.abs(physics.speed) * 3.6;
+      if (kmh > onlineBestSpeed) onlineBestSpeed = kmh;
+      online.update(dt, {
+        score: Math.max(0, physics.totalScore - onlineStartScore) + Math.round(physics.currentDriftScore * physics.multiplier),
+        bestCombo: physics.bestCombo,
+        maxSpeed: onlineBestSpeed,
+        pos: { x: physics.x, y: physics.y, z: physics.z, h: physics.heading, car: CARS_CATALOG[currentCarIdx]?.id },
+      });
+      if (oCore.phase === "countdown" || oCore.phase === "finished") {
+        // bekleme sırasında girdileri temizle (araç kendiliğinden kaçmasın)
+        clearInputs();
+      }
+    }
+
+    if (!anyOverlayPause && raceCanDrive) {
       physics.update(dt, input);
     }
 

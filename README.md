@@ -1,8 +1,10 @@
 # 🔥 HOT DRİFT
 
 Three.js ile yazılmış, **tek HTML dosyasında** çalışan 3D drift oyunu.
-Cougar Circuit pisti, **13 efsane araç**, dokunmatik + klavye kontrolü,
-**ana menü (Araba · Oyun · Mağaza)** ve **para/kod destekli mağaza**. itch.io HTML5 gömülmeleriyle uyumludur.
+Cougar Circuit pisti, **14 efsane araç**, dokunmatik + klavye kontrolü,
+**ana menü (Araba · Oyun · Mağaza)**, **para/kod destekli mağaza** ve
+**online yarış** (oda kur / kodla katıl / rastgele eşleş, 90 sn drift sprinti).
+itch.io HTML5 gömülmeleriyle uyumludur.
 
 > **Tek dosya sürümü:** [`HOT_DRIFT.html`](./HOT_DRIFT.html) — indir, çift tıkla, oyna.
 > İnternet, sunucu veya kurulum gerekmez.
@@ -18,6 +20,7 @@ Cougar Circuit pisti, **13 efsane araç**, dokunmatik + klavye kontrolü,
 | Tek dosyayı yeniden üretmek | `npm run build` |
 | Modelleri yeniden optimize etmek | `npm run optimize-models` |
 | Tüm testleri çalıştırmak | `npm test` |
+| Sadece online testleri | `npm run test:online` |
 
 Geliştirme sunucusu iki sürüm sunar:
 
@@ -127,6 +130,27 @@ yanlar, bırakınca kendini toparlar.
 
 ---
 
+## 🌐 Online yarış
+
+Aynı ağda olmasanız da oynayabilirsiniz: oyun **PeerJS** (WebRTC) kullanıyor,
+gerçek trafik oyuncular arasında **doğrudan (P2P)** akıyor, arada oyun sunucusu yok.
+
+| Akış | Ne yapılır |
+| --- | --- |
+| **Oda kur** | `🌐 ONLINE` → `🏁 ODA KUR` → 5 karakterlik oda kodu çıkar, arkadaşına yolla |
+| **Kodla katıl** | `🌐 ONLINE` → kodu yaz → `KATIL →` |
+| **Rastgele** | `🎲 RASTGELE KATIL` → 8 oda adayı sırayla denenir, kimse yoksa senin odan açılır |
+
+Lobide **aracını seçebilirsin** (sahip olduğun araçlar seçilebilir, kilitliler
+garajı işaret eder), `✓ HAZIRIM` ile hazır olursun, oda sahibi `🏁 YARIŞI BAŞLAT`
+der. **3 → 2 → 1 → GO!** geri sayımından sonra 90 saniyelik drift sprinti başlar;
+ekranda kalan süre ve canlı sıralama görünür, süre bitince **sonuç ekranı** açılır.
+Sıralama: **drift skoru → en iyi seri → bitiş zamanı**. En fazla 8 oyuncu.
+
+> **Not:** Sinyal için PeerJS'in ücretsiz bulut sunucusu, NAT arkasındaki ağlar
+> için TURN rölesi kullanılır. Odalar `hotdrift-v8-{rol}-{KOD}` kimlikleriyle
+> açılır; oyun sunucuda hiçbir veri tutmaz.
+
 ## 🧱 Mimari
 
 ```
@@ -154,6 +178,9 @@ tests/
   geometry.test.mjs          Boyut + rig doğrulaması (10 araç)
   gameplay.test.mjs          Fizik/drift davranışı (10 araç)
   shop.test.mjs              Ekonomi + menü/mağaza DOM + uçtan uca kod/satın alma
+  online.test.mjs            Oda kur/katıl/rastgele, hazır, geri sayım, sıralama (mock PeerJS)
+  ui-online.test.mjs         Online DOM/CSS/kablolama kontrolü
+  e2e-online.test.mjs        İki gerçek oyun penceresi: oda → katıl → araç → geri sayım → yarış
   boot.test.mjs              Yükleme akışı: mutlu yol, bozuk GLB, eski tarayıcı, offline
   shipped.test.mjs           Dağıtılan dosyaların duman testi
 ```
@@ -188,6 +215,18 @@ tarafından otomatik doğrulanır.
 
 ## 📦 Sürüm geçmişi
 
+- **v1.9.0** — **ONLINE YARIŞ** (odalar, PeerJS/WebRTC). Ana menüye 🌐 **ONLINE**
+  butonu: **ODA KUR**, **RASTGELE KATIL** (8 odaya kadar sırayla dener, kimse yoksa
+  oda açar) ve **odaya kodla katılma**. Lobide **araç seçimi** (sahip olduğun
+  araçlar, kilitliler garajı işaret eder), **HAZIRIM**, oda sahibinde **YARIŞI
+  BAŞLAT**, **3‑2‑1‑GO geri sayımı**, 90 saniyelik drift sprinti, canlı süre +
+  sıralama HUD'ı ve **sonuç ekranı**. Oda sahibi otoritedir (saat, sıralama),
+  konumlar kozmetik; sıralama skor → en iyi seri → bitiş zamanı. Gerçek
+  sinyal sunucusu (0.peerjs.com) + TURN rölesi (mobil ağlar için) kullanılır,
+  böylece itch.io'da yayınlanan tek dosya sürümü doğrudan online oynanır.
+  Yeni testler: `tests/e2e-online.test.mjs` — iki gerçek oyun penceresi
+  (jsdom) oda kur→katıl→araç seç→hazır→geri sayım→yarış akışını uçtan uca
+  doğrular (34 kontrol).
 - **v1.8.1** — **AE86 Trueno gerçek GLB** olarak eklendi (4 ayrı tekerlek düğümü →
   gerçek pivotlar), **BMW M2 Widebody katalogdan silindi**: artık 14 aracın
   tamamı gerçek 3D modelle geliyor.
