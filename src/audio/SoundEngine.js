@@ -5,6 +5,9 @@ export class SoundEngine {
     this.initialized = false;
     this.engineType = "i4_turbo";
     this.prevThrottle = 0;
+    this.hornActive = false;
+    this.hornNodes = null;
+    this.hornCooldownUntil = 0;
   }
 
   init() {
@@ -116,6 +119,73 @@ export class SoundEngine {
     g.connect(this.masterGain);
     osc.start(now);
     osc.stop(now + 0.28);
+  }
+
+  /**
+   * KORNA: iki kareli (dual-tone) korna. Basılı tutuldukça çalar, bırakılınca
+   * kesilir. Uzaktan duyulan korna için `volume` düşük verilir.
+   */
+  hornStart(volume = 0.16) {
+    if (!this.initialized || !this.ctx || this.muted) return false;
+    const now = this.ctx.currentTime;
+    if (this.hornActive) return true;
+    if (now < this.hornCooldownUntil) return false;
+    try {
+      const out = this.ctx.createGain();
+      out.gain.setValueAtTime(0.0001, now);
+      out.gain.exponentialRampToValueAtTime(Math.max(0.001, volume), now + 0.04);
+
+      const band = this.ctx.createBiquadFilter();
+      band.type = "bandpass";
+      band.frequency.value = 1100;
+      band.Q.value = 0.9;
+
+      // Klasik çift tonlu korna: ~415 Hz + ~520 Hz
+      const oscA = this.ctx.createOscillator();
+      oscA.type = "square";
+      oscA.frequency.setValueAtTime(415, now);
+      const oscB = this.ctx.createOscillator();
+      oscB.type = "sawtooth";
+      oscB.frequency.setValueAtTime(523, now);
+
+      const gA = this.ctx.createGain(); gA.gain.value = 0.55;
+      const gB = this.ctx.createGain(); gB.gain.value = 0.45;
+
+      oscA.connect(gA); oscB.connect(gB);
+      gA.connect(band); gB.connect(band);
+      band.connect(out);
+      out.connect(this.masterGain);
+      oscA.start(now); oscB.start(now);
+
+      this.hornNodes = { oscA, oscB, out, band };
+      this.hornActive = true;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  hornStop() {
+    if (!this.hornActive || !this.hornNodes || !this.ctx) return;
+    const { oscA, oscB, out } = this.hornNodes;
+    const now = this.ctx.currentTime;
+    try {
+      out.gain.cancelScheduledValues(now);
+      out.gain.setTargetAtTime(0.0001, now, 0.03);
+      oscA.stop(now + 0.12);
+      oscB.stop(now + 0.12);
+    } catch {}
+    this.hornNodes = null;
+    this.hornActive = false;
+    // İki korna arasında en az 120 ms boşluk (üst üste binmesin)
+    this.hornCooldownUntil = now + 0.12;
+  }
+
+  /** Uzaktan korna: tek seferlik kısa "düt" (0.35 sn). */
+  playRemoteHorn(volume = 0.1) {
+    if (this.hornStart(volume)) {
+      setTimeout(() => this.hornStop(), 350);
+    }
   }
 
   update(physics, throttle, handbrake) {

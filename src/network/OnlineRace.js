@@ -58,10 +58,11 @@ export class OnlineRace {
    * @param {(msg:string, color?:string)=>void} opts.onCallout
    * @param {()=>{id:string,name:string,carId:string}} opts.getLocalInfo
    */
-  constructor({ onChange, onCallout, onChat, getLocalInfo } = {}) {
+  constructor({ onChange, onCallout, onChat, onHorn, getLocalInfo } = {}) {
     this.onChange = onChange || (() => {});
     this.onCallout = onCallout || (() => {});
     this.onChat = onChat || (() => {});
+    this.onHorn = onHorn || (() => {});
     this.getLocalInfo = getLocalInfo || (() => ({ id: "p_" + Math.random().toString(36).slice(2, 8), name: "Sürücü", carId: null }));
 
     this.core = new RaceCore();
@@ -137,6 +138,19 @@ export class OnlineRace {
   }
 
   /** Sohbet mesajı gönder (oda varsa ağa da gider). */
+  /** Korna çalındı — odadaki diğer oyunculara bildir (kısa tek paket). */
+  sendHorn() {
+    if (!this.isOnline) return false;
+    const wire = { t: "horn", id: this.localId };
+    try {
+      if (this.role === "host") this._relay(wire, null);
+      else this.hostConn?.send(wire);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   sendChat(text) {
     const msg = String(text || "").replace(/\s+/g, " ").trim().slice(0, 120);
     if (!msg) return false;
@@ -434,6 +448,13 @@ export class OnlineRace {
           this._relay({ t: "chat", id: entry.id, name: entry.name, text: entry.text, at: entry.at }, conn);
           break;
         }
+        case "horn": {
+          // Korna: yalnızca ilet, durum değiştirmez
+          const hornMsg = { t: "horn", id: msg.id || "?" };
+          this.onHorn?.(hornMsg.id);
+          this._relay(hornMsg, conn);
+          break;
+        }
         case "leave":
           this.core.removePlayer(msg.id);
           this.remotes.delete(msg.id);
@@ -466,6 +487,9 @@ export class OnlineRace {
             at: msg.at || Date.now(),
             mine: msg.id === this.localId,
           });
+          break;
+        case "horn":
+          this.onHorn?.(msg.id || "?");
           break;
         case "full":
           this._setPhase("failed", "Oda dolu", "En fazla 8 sürücü.");
@@ -504,6 +528,9 @@ export class OnlineRace {
       z,
       h: Number.isFinite(Number(src.h)) ? Number(src.h) : 0,
       car: src.car || null,
+      // Araç rengi (yalnızca başka oyuncuların araçlarını doğru renkte
+      // göstermek için — oyun mekaniğini etkilemez)
+      paint: typeof src.paint === "string" ? src.paint.slice(0, 9) : null,
     };
   }
 

@@ -19,6 +19,14 @@ import { OnlineRace } from "./network/OnlineRace.js";
 import { medalFor, shortScore, RACE } from "./network/RaceCore.js";
 import { buildFallbackCarModel, proceduralWheels } from "./game/ProceduralCar.js";
 import { ChunkSystem, ChunkedEffectBuffer } from "./game/ChunkSystem.js";
+import { CarHeadlights, nightFactorFromSun } from "./game/Headlights.js";
+import {
+  findBodyMaterial,
+  applyPaint,
+  paintPresetsFor,
+  defaultPaintFor,
+  PAINT_PRESETS,
+} from "./game/CarPaint.js";
 import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.js";
 
 // --- Dayanıklı Varlık Yükleyici (gömülü + ağ + zaman aşımı) ---
@@ -499,6 +507,21 @@ const cruiseEl = {
   btnClear: document.getElementById("btn-chat-clear"),
 };
 
+// Haritanın yanındaki canlı sohbet paneli
+const hudChatEl = {
+  root: document.getElementById("hud-chat"),
+  head: document.getElementById("hud-chat-head"),
+  log: document.getElementById("hud-chat-log"),
+  input: document.getElementById("hud-chat-input"),
+  send: document.getElementById("btn-hud-chat-send"),
+  min: document.getElementById("btn-hud-chat-min"),
+  dot: document.getElementById("hud-chat-dot"),
+  badge: document.getElementById("hud-chat-badge"),
+  quick: document.querySelectorAll(".hud-chat-quick button"),
+};
+let hudChatOpen = true;         // panel varsayılan olarak açık
+let hudChatUnread = 0;          // küçültülmüşken gelen yeni mesaj sayısı
+
 const clockEl = {
   root: document.getElementById("day-clock"),
   icon: document.getElementById("day-clock-icon"),
@@ -513,6 +536,20 @@ function ensureOnline() {
     onChange: renderOnline,
     onCallout: (text, color) => showCallout(text, color),
     onChat: (entry) => appendChatLine(entry),
+    onHorn: (id) => {
+      remoteHornCount++;
+      // Uzaktan korna: mesafeye göre kısılan "düt" sesi
+      const entry = remoteCars.get(id);
+      let volume = 0.1;
+      if (entry && physics) {
+        const d = Math.hypot(entry.wrapper.position.x - physics.x, entry.wrapper.position.z - physics.z);
+        if (d > 220) return;              // çok uzak → duyulmaz
+        volume = Math.max(0.02, 0.13 * (1 - d / 220));
+      }
+      sound.playRemoteHorn(volume);
+      const name = online?.core?.players?.get?.(id)?.name;
+      showHornBubble(entry, name);
+    },
     getLocalInfo: () => ({
       id: onlinePlayerId,
       name: (onlineEl.name?.value || onlinePlayerName()).slice(0, 16),
@@ -730,6 +767,12 @@ function exitCruise() {
 
 /** Takıl katmanını duruma göre boyar. */
 function renderCruise() {
+  // HUD sohbetindeki "bağlı" noktası
+  if (hudChatEl.dot) {
+    const connected = !!(online && online.isOnline);
+    hudChatEl.dot.classList.toggle("on", connected);
+    hudChatEl.dot.title = connected ? "Sohbet bağlı" : "Tek başına";
+  }
   if (!cruiseEl.status) return;
   const o = online;
   const inRoom = !!(o && o.isOnline);
@@ -773,6 +816,34 @@ function renderCruise() {
   }
 }
 
+/** Uzak oyuncunun aracının üstünde kısa süre korna işareti gösterir. */
+const hornBubbles = new Map();
+function showHornBubble(entry, name) {
+  if (!entry) return;
+  let bubble = hornBubbles.get(entry);
+  if (!bubble) {
+    const sprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({ color: 0xfde047, transparent: true, opacity: 0.95, depthTest: false })
+    );
+    sprite.scale.set(0.9, 0.9, 1);
+    entry.wrapper.add(sprite);
+    bubble = { sprite, until: 0 };
+    hornBubbles.set(entry, bubble);
+  }
+  bubble.until = performance.now() + 900;
+  if (name) showCallout(`📣 ${name}: DÜT DÜT!`, "#fde047");
+}
+
+/** Korna baloncuklarını söndürür. */
+function updateHornBubbles() {
+  const now = performance.now();
+  for (const [entry, bubble] of hornBubbles) {
+    if (!entry.wrapper.parent) { hornBubbles.delete(entry); continue; }
+    const alive = now < bubble.until;
+    bubble.sprite.visible = alive;
+  }
+}
+
 /** Sohbete satır ekler (kendi mesajların mor, sistem gri). */
 function appendChatLine(entry) {
   if (!cruiseEl.chatLog) return;
@@ -788,9 +859,118 @@ function appendChatLine(entry) {
   cruiseEl.chatLog.appendChild(li);
   // Otomatik kaydır
   cruiseEl.chatLog.scrollTop = cruiseEl.chatLog.scrollHeight;
+
+  // HUD sohbeti (haritanın yanı) — her zaman görünür
+  appendHudChatLine(entry);
+
   // Menüdeysen yeni mesajı kaçırma
   if (!cruiseUiOpen && !cruiseSolo) showCallout(`💬 ${entry.name || "Sürücü"}: ${String(entry.text).slice(0, 40)}`, "#a855f7");
 }
+
+// --- HUD SOHBETİ (haritanın yanında) -------------------------------------
+/** Sohbet satırını hem HUD'a hem (varsa) TAKIL modalına ekler. */
+function appendHudChatLine(entry) {
+  if (!hudChatEl.log) return;
+  const li = document.createElement("li");
+  if (entry.mine) li.className = "chat-me";
+  const t = new Date(entry.at || Date.now());
+  const hh = String(t.getHours()).padStart(2, "0");
+  const mm = String(t.getMinutes()).padStart(2, "0");
+  li.innerHTML =
+    `<span class="chat-name">${escapeHtml(entry.mine ? "SEN" : entry.name || "Sürücü")}</span>` +
+    escapeHtml(entry.text) +
+    `<span class="chat-time">${hh}:${mm}</span>`;
+  hudChatEl.log.appendChild(li);
+  // Bellek: en fazla 60 satır tut
+  while (hudChatEl.log.children.length > 60) hudChatEl.log.removeChild(hudChatEl.log.firstChild);
+  hudChatEl.log.scrollTop = hudChatEl.log.scrollHeight;
+
+  // Panel kapalıyken gelen mesajlar için rozet
+  if (!hudChatOpen && !entry.mine) {
+    hudChatUnread++;
+    if (hudChatEl.badge) {
+      hudChatEl.badge.textContent = String(hudChatUnread);
+      hudChatEl.badge.classList.remove("hidden");
+    }
+  }
+}
+
+/** Chat panelini açar/kapatır. */
+function setHudChatOpen(open, { focus = false } = {}) {
+  hudChatOpen = !!open;
+  hudChatEl.root?.classList.toggle("minimized", !hudChatOpen);
+  if (hudChatOpen) {
+    hudChatUnread = 0;
+    hudChatEl.badge?.classList.add("hidden");
+    if (hudChatEl.min) hudChatEl.min.textContent = "–";
+    if (focus) hudChatEl.input?.focus();
+  } else {
+    if (hudChatEl.min) hudChatEl.min.textContent = "+";
+    hudChatEl.input?.blur();
+  }
+}
+
+/** HUD sohbetinden mesaj gönderir (ağ varsa yayınlar, yoksa yerel yankı). */
+function sendHudChat() {
+  const text = (hudChatEl.input?.value || "").trim();
+  if (!text) return;
+  hudChatEl.input.value = "";
+
+  const o = online && online.isOnline ? online : null;
+  if (o) {
+    const ok = o.sendChat(text);
+    if (!ok) appendHudChatLine({ mine: false, name: "SİSTEM", text: "Mesaj gönderilemedi." });
+    return;
+  }
+  // Ağ yok: tek başına sohbet (npc yok, sadece kendi satırın görünür)
+  appendHudChatLine({ mine: true, name: onlinePlayerName(), text, at: Date.now() });
+  appendHudChatLine({ mine: false, name: "SİSTEM", text: "Tek başına takılıyorsun — TAKIL moduna girip arkadaşını çağır.", at: Date.now() });
+}
+
+function wireHudChat() {
+  if (!hudChatEl.root) return;
+  hudChatEl.head?.addEventListener("click", (e) => {
+    if (e.target === hudChatEl.min) return;
+    setHudChatOpen(!hudChatOpen);
+  });
+  hudChatEl.head?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setHudChatOpen(!hudChatOpen); }
+  });
+  hudChatEl.min?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setHudChatOpen(!hudChatOpen);
+  });
+  hudChatEl.send?.addEventListener("click", () => sendHudChat());
+  hudChatEl.input?.addEventListener("keydown", (e) => {
+    // Sürerken Enter ile gönder; Escape ile kapat
+    if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); sendHudChat(); }
+    if (e.key === "Escape") { e.preventDefault(); setHudChatOpen(false); }
+  });
+  hudChatEl.input?.addEventListener("focus", () => {
+    hudChatEl.root.classList.add("typing");
+    // Sohbete yazarken araç gaz vermesin: tuşları bırak
+    clearInputs();
+  });
+  hudChatEl.input?.addEventListener("blur", () => hudChatEl.root.classList.remove("typing"));
+  // Hızlı mesaj düğmeleri
+  hudChatEl.quick.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (hudChatEl.input) hudChatEl.input.value = btn.dataset.quick || "";
+      sendHudChat();
+    });
+  });
+}
+
+// T tuşu: sohbeti aç ve yazmaya odaklan
+window.addEventListener("keydown", (e) => {
+  const isT = e.code === "KeyT" || e.key === "t" || e.key === "T";
+  if (!isT) return;
+  const tag = e.target?.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  if (mainMenuOpen || garageOpen || shopOpen) return;
+  e.preventDefault();
+  setHudChatOpen(true, { focus: true });
+});
 
 function sendChatFromInput() {
   const o = ensureOnline();
@@ -1132,6 +1312,12 @@ shadowPlane.rotation.x = -Math.PI / 2;
 shadowPlane.position.y = 0.03;
 activeCarWrapper.add(shadowPlane);
 
+// FARLAR: aktif aracın gövdesine bağlı (araçla birlikte döner)
+const headlights = new CarHeadlights(scene);
+headlights.attachTo(activeCarWrapper);
+let headlightsOn = false;     // kullanıcı F ile açar/kapatır
+let headlightsAuto = true;    // gece otomatik yanma (kullanıcı kapatabilir)
+
 /**
  * ONLINE rakip araçları. Ağdan gelen konumlar (20 Hz) yumuşatılarak sahnede
  * çizilir. Model, yerel araç için yüklenmiş GLB'nin klonu (SkeletonUtils.clone
@@ -1190,7 +1376,12 @@ function syncRemoteCars(states) {
       const inst = instanceCarModel(loadedCarCache.get(st.car));
       entry.tilt.add(inst);
       entry.modelRoot = inst;
+      entry.bodyMat = null;
+      entry.paintedHex = null;
     }
+
+    // Rakip aracın rengi (oyuncu kendi garajında rengi değiştirdiyse)
+    paintRemoteModel(entry, st.paint || null);
   }
 
   // Kopan oyuncuların aracını kaldır
@@ -1572,42 +1763,92 @@ function updateGarageHighlight() {
   const cards = garageCardsEl.querySelectorAll(".car-card");
   cards.forEach((c, i) => c.classList.toggle("selected", i === currentCarIdx));
 
+  // RENK SEÇİCİ: artık HER araçta açık. Gövde malzemesi modelin kendisinden
+  // bulunur (bkz. game/CarPaint.js); katalogdaki ad yalnızca ipucudur.
   const activeCar = CARS_CATALOG[currentCarIdx];
-  if (activeCar.paintPresets && activeCar.paintableMaterial) {
-    paintRowEl.classList.remove("hidden");
-    if (paintTitleLabel) {
-      paintTitleLabel.textContent = `🎨 ${activeCar.name} Rengi:`;
-    }
-    const curHex = carPaintMap[activeCar.id] || activeCar.defaultPaint;
-    paintSwatchesEl.innerHTML = "";
-    activeCar.paintPresets.forEach((sw) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = `swatch-btn ${sw.hex.toLowerCase() === curHex.toLowerCase() ? "active" : ""}`;
-      b.style.background = sw.hex;
-      b.title = sw.name;
-      b.addEventListener("click", () => {
-        carPaintMap[activeCar.id] = sw.hex;
-        applyPaintToModel(loadedCarCache.get(activeCar.id), activeCar.paintableMaterial, sw.hex);
-        updateGarageHighlight();
-      });
-      paintSwatchesEl.appendChild(b);
+  const presets = paintPresetsFor(activeCar);
+  paintRowEl.classList.remove("hidden");
+  if (paintTitleLabel) paintTitleLabel.textContent = `🎨 ${activeCar.name} Rengi:`;
+
+  const curHex = carPaintMap[activeCar.id] || defaultPaintFor(activeCar);
+  paintSwatchesEl.innerHTML = "";
+
+  // "Orijinal" düğmesi: modelin fabrika rengine döner
+  const resetBtn = document.createElement("button");
+  resetBtn.type = "button";
+  resetBtn.className = `swatch-btn reset ${!curHex ? "active" : ""}`;
+  resetBtn.textContent = "↺";
+  resetBtn.title = "Orijinal renk";
+  resetBtn.addEventListener("click", () => {
+    delete carPaintMap[activeCar.id];
+    paintCarModel(activeCar, null);
+    updateGarageHighlight();
+    showCallout("🎨 ORİJİNAL RENK", "#94a3b8");
+  });
+  paintSwatchesEl.appendChild(resetBtn);
+
+  presets.forEach((sw) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `swatch-btn ${curHex && sw.hex.toLowerCase() === curHex.toLowerCase() ? "active" : ""}`;
+    b.style.background = sw.hex;
+    b.title = sw.name;
+    b.addEventListener("click", () => {
+      carPaintMap[activeCar.id] = sw.hex;
+      paintCarModel(activeCar, sw.hex);
+      updateGarageHighlight();
+      showCallout(`🎨 ${sw.name.toUpperCase()}`, sw.hex);
     });
-  } else {
-    paintRowEl.classList.add("hidden");
+    paintSwatchesEl.appendChild(b);
+  });
+
+  // Canlı önizleme için serbest renk seçici (istediğin tonu seç)
+  const custom = document.createElement("input");
+  custom.type = "color";
+  custom.className = "paint-custom";
+  custom.value = curHex || "#ffffff";
+  custom.title = "İstediğin rengi seç";
+  custom.addEventListener("input", () => {
+    carPaintMap[activeCar.id] = custom.value;
+    paintCarModel(activeCar, custom.value);
+  });
+  custom.addEventListener("change", () => updateGarageHighlight());
+  paintSwatchesEl.appendChild(custom);
+}
+
+/** Aracın yüklü modeline rengi uygular (sahnedeki aktif araba dahil). */
+function paintCarModel(car, hex) {
+  const model = loadedCarCache.get(car.id);
+  if (!model) return;
+  const body = findBodyMaterial(model, car.paintableMaterial);
+  if (!body) return;
+  applyPaint(model, body.name, hex);
+  // Aynı araç sahnedeyse (aktif araç) değişiklik anında görünsün
+  if (CARS_CATALOG[currentCarIdx]?.id === car.id) {
+    model.traverse((o) => { if (o.isMesh) o.material && (o.material.needsUpdate = true); });
   }
 }
 
+/** Rengi ağ üzerinden yayınlamak için aktif aracın rengi. */
+function currentPaintHex() {
+  const car = CARS_CATALOG[currentCarIdx];
+  if (!car) return null;
+  return carPaintMap[car.id] || null;
+}
+
+/** Uzaktaki araç modeline rengi uygular (ağdan gelen carPaint). */
+function paintRemoteModel(entry, hex) {
+  if (!entry || !entry.modelRoot) return;
+  if (entry.paintedHex === hex) return;
+  entry.paintedHex = hex;
+  const car = CARS_CATALOG.find((c) => c.id === entry.carId);
+  if (hex) applyPaint(entry.modelRoot, entry.bodyMat || (entry.bodyMat = findBodyMaterial(entry.modelRoot, car?.paintableMaterial)?.name), hex);
+  else applyPaint(entry.modelRoot, entry.bodyMat, null);
+}
+
+/** (Geriye dönük ad) Rengi doğrudan malaşmeye uygular. */
 function applyPaintToModel(rootObj, matName, hexStr) {
-  if (!rootObj || !matName) return;
-  rootObj.traverse((o) => {
-    if (o.isMesh && o.material) {
-      const mats = Array.isArray(o.material) ? o.material : [o.material];
-      mats.forEach((m) => {
-        if (m.name === matName) m.color.set(hexStr);
-      });
-    }
-  });
+  applyPaint(rootObj, matName, hexStr);
 }
 
 function openGarage() {
@@ -1762,8 +2003,9 @@ async function loadCarModel(carItem) {
       model = prepareCarModel(buildFallbackCarModel(carItem));
     }
   }
-  if (carItem.paintableMaterial && carPaintMap[carItem.id]) {
-    applyPaintToModel(model, carItem.paintableMaterial, carPaintMap[carItem.id]);
+  if (carPaintMap[carItem.id]) {
+    const body = findBodyMaterial(model, carItem.paintableMaterial);
+    if (body) applyPaint(model, body.name, carPaintMap[carItem.id]);
   }
   loadedCarCache.set(carItem.id, model);
   return model;
@@ -1877,6 +2119,19 @@ function initMinimapBounds(pts) {
   minimapBounds = { minX: minX - pad, maxX: maxX + pad, minZ: minZ - pad, maxZ: maxZ + pad };
 }
 
+/** Minimap'te gösterilecek diğer oyuncular (çizimle aynı kaynak). */
+function minimapPlayers() {
+  const out = [];
+  if (!online || !online.isOnline) return out;
+  const players = online.core?.players || new Map();
+  for (const [id, entry] of remoteCars) {
+    const p = entry.wrapper.position;
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.z)) continue;
+    out.push({ id, name: players.get?.(id)?.name || "Sürücü", x: p.x, z: p.z, carId: entry.carId });
+  }
+  return out;
+}
+
 function drawMinimap() {
   if (!trackMeta || !physics || mainMenuOpen) return;
   const w = minimapCanvas.width;
@@ -1901,6 +2156,39 @@ function drawMinimap() {
   minimapCtx.beginPath();
   minimapCtx.arc(toMapX(trackMeta.spawn.x), toMapY(trackMeta.spawn.z), 3.5, 0, Math.PI * 2);
   minimapCtx.fill();
+
+  // DİĞER OYUNCULAR: haritada birbirimizi görelim
+  if (online && online.isOnline) {
+    const players = online.core?.players || new Map();
+    let shown = 0;
+    for (const [id, entry] of remoteCars) {
+      const p = entry.wrapper.position;
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.z)) continue;
+      const mx = toMapX(p.x);
+      const my = toMapY(p.z);
+      // Harita sınırları dışındaysa gösterme
+      if (mx < 2 || mx > w - 2 || my < 2 || my > h - 2) continue;
+      const name = players.get?.(id)?.name || "Sürücü";
+      minimapCtx.beginPath();
+      minimapCtx.arc(mx, my, 3.6, 0, Math.PI * 2);
+      minimapCtx.fillStyle = "#a855f7";
+      minimapCtx.shadowColor = "#a855f7";
+      minimapCtx.shadowBlur = 6;
+      minimapCtx.fill();
+      // İsim kısaltması (ilk 3 harf)
+      minimapCtx.shadowBlur = 0;
+      minimapCtx.font = "bold 7px system-ui, sans-serif";
+      minimapCtx.fillStyle = "rgba(240,240,255,0.9)";
+      minimapCtx.fillText(String(name).slice(0, 3).toUpperCase(), mx + 4.5, my + 2.5);
+      shown++;
+    }
+    if (shown > 0) {
+      minimapCtx.shadowBlur = 0;
+      minimapCtx.font = "bold 8px system-ui, sans-serif";
+      minimapCtx.fillStyle = "rgba(168,85,247,0.95)";
+      minimapCtx.fillText(`● ${shown} OYUNCU`, 6, 12);
+    }
+  }
 
   const px = toMapX(physics.x);
   const py = toMapY(physics.z);
@@ -1970,6 +2258,9 @@ function setupControls() {
   });
 
   btnOpenMenu.addEventListener("click", () => openMainMenu());
+
+  // Harita yanındaki sohbet paneli + far/korna düğmeleri
+  wireHudChat();
 
   // Mağaza & ana menü butonları
   btnOpenShop?.addEventListener("click", () => {
@@ -2080,6 +2371,9 @@ function setupControls() {
     if (code === "KeyC" && !ev.repeat) cycleCameraMode();
     if (code === "KeyR" && !ev.repeat) respawnOnRoad();
     if (code === "KeyV" && !ev.repeat) toggleMute();
+    // F: farlar · H: korna (basılı tutuldukça çalar)
+    if (code === "KeyF" && !ev.repeat) toggleHeadlights();
+    if (code === "KeyH") { ev.preventDefault(); hornStart(); }
   });
 
   window.addEventListener("keyup", (ev) => {
@@ -2090,7 +2384,27 @@ function setupControls() {
     if (code === "KeyD" || code === "ArrowRight") input.right = false;
     if (code === "Space") input.handbrake = false;
     if (code === "ShiftLeft" || code === "ShiftRight") input.nitro = false;
+    if (code === "KeyH") hornStop();
   });
+  // Pencere odağı kaybolursa korna takılı kalmasın
+  window.addEventListener("blur", () => hornStop());
+
+  // FAR düğmesi
+  document.getElementById("btn-headlights")?.addEventListener("click", () => {
+    sound.init();
+    toggleHeadlights();
+  });
+
+  // KORNA düğmesi: basılı tut (mobil uyumlu)
+  const hornBtn = document.getElementById("btn-horn");
+  if (hornBtn) {
+    const press = (e) => { e.preventDefault(); sound.init(); hornStart(); };
+    const release = (e) => { e.preventDefault(); hornStop(); };
+    hornBtn.addEventListener("pointerdown", press);
+    hornBtn.addEventListener("pointerup", release);
+    hornBtn.addEventListener("pointercancel", release);
+    hornBtn.addEventListener("pointerleave", release);
+  }
 
   btnOpenGarage.addEventListener("click", () => {
     sound.init();
@@ -2219,6 +2533,55 @@ function respawnOnRoad() {
 function toggleMute() {
   const muted = sound.toggleMute();
   muteLabel.textContent = muted ? "SES: KAPALI" : "SES: AÇIK";
+}
+
+// --- FARLAR ---------------------------------------------------------------
+/** Farları açar/kapatır. Gece otomatik açık başlar. */
+function toggleHeadlights() {
+  headlightsOn = !headlightsOn;
+  // Kullanıcı elle kapattıysa otomatik yanmayı da durdur
+  headlightsAuto = headlightsOn;
+  const label = document.getElementById("headlight-label");
+  if (label) label.textContent = headlightsOn ? "FARLAR: AÇIK" : "FARLAR: KAPALI";
+  const btn = document.getElementById("btn-headlights");
+  if (btn) btn.classList.toggle("active", headlightsOn);
+  showCallout(headlightsOn ? "💡 FARLAR AÇIK" : "🌙 FARLAR KAPALI", headlightsOn ? "#fde047" : "#64748b");
+}
+
+/** Her karede farları konumlandırır (sahnenin ışığına göre otomatik). */
+function updateHeadlights(dt) {
+  if (!headlights) return;
+  const nightFactor = nightFactorFromSun(sunLight.intensity);
+  // Otomatik: hava karardığında farlar kendiliğinden yanar
+  if (headlightsAuto && !headlightsOn && nightFactor > 0.62) {
+    headlightsOn = true;
+    const label = document.getElementById("headlight-label");
+    if (label) label.textContent = "FARLAR: AÇIK";
+    document.getElementById("btn-headlights")?.classList.add("active");
+  }
+  headlights.update({ on: headlightsOn, nightFactor, dt });
+}
+
+// --- KORNA ----------------------------------------------------------------
+let hornHeld = false;
+let remoteHornCount = 0;   // kaç uzaktan korna duyuldu (test/telemetri)
+/** Korna basılı tutuldukça çalar; ağ üzerinden diğer oyunculara yayınlanır. */
+function hornStart() {
+  if (hornHeld) return;
+  hornHeld = true;
+  sound.init();
+  // Ses motoru kapalı olabilir (tarayıcı hâlâ kullanıcı hareketi bekliyor ya da
+  // sekme sessiz). Korna ağdan HER DURUMDA gönderilir: karşı taraf duysun.
+  sound.hornStart(0.16);
+  document.getElementById("btn-horn")?.classList.add("active");
+  if (online && online.isOnline) online.sendHorn();
+}
+
+function hornStop() {
+  if (!hornHeld) return;
+  hornHeld = false;
+  sound.hornStop();
+  document.getElementById("btn-horn")?.classList.remove("active");
 }
 
 // --- Camera & Car Rig ---
@@ -2562,6 +2925,31 @@ async function bootApplication({ safeMode = false } = {}) {
       getLoadState: () => ({ ...loadState, loadingProgress }),
       retryBoot: () => reloadWithMode(false),
       bootSafeMode: () => reloadWithMode(true),
+      // --- Test / hata ayıklama kancaları (yeni özellikler) ---
+      headlights,
+      sound,
+      getPaintHex: () => currentPaintHex(),
+      setPaint: (hex) => {
+        const car = CARS_CATALOG[currentCarIdx];
+        if (!car) return false;
+        if (hex) carPaintMap[car.id] = hex;
+        else delete carPaintMap[car.id];
+        paintCarModel(car, hex || null);
+        updateGarageHighlight();
+        return true;
+      },
+      getHeadlightsOn: () => ({ on: headlightsOn, auto: headlightsAuto, nightFactor: nightFactorFromSun(sunLight.intensity) }),
+      setHeadlights: (on) => { headlightsOn = !!on; headlightsAuto = !!on; return headlightsOn; },
+      hornStart,
+      hornStop,
+      drawMinimapForTest: () => drawMinimap(),
+      minimapPlayers,
+      remoteHornCount: () => remoteHornCount,
+      remotePaintHex: () => {
+        for (const entry of remoteCars.values()) return entry.paintedHex || null;
+        return null;
+      },
+      hudChat: () => ({ open: hudChatOpen, unread: hudChatUnread }),
     };
 
     startRenderLoop();
@@ -2629,7 +3017,7 @@ function startRenderLoop() {
     // — sadece konum yayını + sohbet. Araç her zaman sürülebilir.
     if (online && online.cruise) {
       online.update(dt, {
-        pos: { x: physics.x, y: physics.y, z: physics.z, h: physics.heading, car: CARS_CATALOG[currentCarIdx]?.id },
+        pos: { x: physics.x, y: physics.y, z: physics.z, h: physics.heading, car: CARS_CATALOG[currentCarIdx]?.id, paint: currentPaintHex() },
       });
       raceCanDrive = true;
     } else if (online && online.isOnline) {
@@ -2649,7 +3037,7 @@ function startRenderLoop() {
         score: Math.max(0, physics.totalScore - onlineStartScore) + Math.round(physics.currentDriftScore * physics.multiplier),
         bestCombo: physics.bestCombo,
         maxSpeed: onlineBestSpeed,
-        pos: { x: physics.x, y: physics.y, z: physics.z, h: physics.heading, car: CARS_CATALOG[currentCarIdx]?.id },
+        pos: { x: physics.x, y: physics.y, z: physics.z, h: physics.heading, car: CARS_CATALOG[currentCarIdx]?.id, paint: currentPaintHex() },
       });
       if (oCore.phase === "countdown" || oCore.phase === "finished") {
         // bekleme sırasında girdileri temizle (araç kendiliğinden kaçmasın)
@@ -2674,6 +3062,7 @@ function startRenderLoop() {
     if (online && online.isOnline) {
       syncRemoteCars(online.remoteStates());
       updateRemoteCars(dt);
+      updateHornBubbles();
     } else if (remoteCars.size) {
       clearRemoteCars();
     }
@@ -2692,6 +3081,7 @@ function startRenderLoop() {
       !anyOverlayPause && input.handbrake ? 1 : 0
     );
     updateHUD(dt);
+    updateHeadlights(dt);
 
     minimapTick++;
     if (minimapTick % 2 === 0) drawMinimap();

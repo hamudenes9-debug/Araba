@@ -1158,6 +1158,40 @@ body.mode-mobile #hud-bottom-right {
   border-color: #fff;
 }
 
+/* "Orijinal renk" düğmesi: renk yerine ikon */
+.swatch-btn.reset {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+/* Serbest renk seçici (her ton) */
+.paint-custom {
+  width: 34px;
+  height: 28px;
+  padding: 0;
+  border: 2px dashed rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.paint-custom::-webkit-color-swatch-wrapper { padding: 2px; }
+.paint-custom::-webkit-color-swatch { border: none; border-radius: 999px; }
+.paint-custom::-moz-color-swatch { border: none; border-radius: 999px; }
+
+.paint-custom:hover {
+  border-color: #fff;
+  border-style: solid;
+}
+
 @media (max-width: 860px) {
   .garage-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -1171,6 +1205,7 @@ body.mode-mobile #hud-bottom-right {
   #hud-bottom-left .minimap-card {
     display: none;
   }
+  /* Not: sohbet paneli gizlenmez — küçük ekranda da arkadaşlarla konuşulabilsin */
 }
 
 
@@ -1910,3 +1945,248 @@ body.menu-open .day-clock { display: none; }
 /* Mobil: sohbeti biraz daralt */
 body.mode-mobile .chat-log { max-height: 120px; }
 body.mode-mobile .day-clock { top: auto; bottom: 12px; right: 12px; }
+
+/* ============================================================
+   HARİTA YANINDA CANLI SOHBET + FAR/KORNA DÜĞMELERİ
+   ============================================================ */
+
+/* Far/korna düğmeleri: pil grubunda hafif vurgu */
+#btn-headlights.active,
+#btn-horn.active {
+  background: linear-gradient(135deg, rgba(253, 224, 71, 0.28), rgba(251, 146, 60, 0.22));
+  border-color: rgba(253, 224, 71, 0.65);
+  color: #fff;
+  box-shadow: 0 0 14px rgba(253, 224, 71, 0.35);
+}
+
+#btn-horn.active {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.3), rgba(251, 191, 36, 0.25));
+  border-color: rgba(239, 68, 68, 0.7);
+  transform: scale(0.97);
+}
+
+/* --- Chat kartı: minimap'in hemen altında, aynı genişlik --- */
+.hud-chat {
+  width: 210px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--bg-glass);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.hud-chat:focus-within {
+  border-color: rgba(168, 85, 247, 0.7);
+  box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.22), 0 8px 26px rgba(0, 0, 0, 0.45);
+}
+
+.hud-chat-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  cursor: pointer;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.16), rgba(0, 229, 255, 0.08));
+}
+
+.hud-chat-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #64748b;
+  box-shadow: 0 0 6px rgba(100, 116, 139, 0.7);
+  flex: 0 0 auto;
+}
+
+.hud-chat-dot.on {
+  background: var(--accent-green);
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.9);
+  animation: chatPulse 2s ease-in-out infinite;
+}
+
+@keyframes chatPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.hud-chat-title {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  color: var(--text-main);
+  flex: 1 1 auto;
+}
+
+.hud-chat-badge {
+  min-width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  padding: 0 4px;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 16px;
+  text-align: center;
+  color: #0b1020;
+  background: var(--accent-gold);
+}
+
+.hud-chat-min {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.hud-chat-log {
+  list-style: none;
+  margin: 0;
+  padding: 6px 8px;
+  max-height: 118px;
+  overflow-y: auto;
+  font-size: 10.5px;
+  line-height: 1.42;
+  color: #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+
+.hud-chat-log::-webkit-scrollbar { width: 5px; }
+.hud-chat-log::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 3px;
+}
+
+.hud-chat-log li {
+  word-break: break-word;
+  animation: chatIn 0.18s ease-out;
+}
+
+@keyframes chatIn {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+
+.hud-chat-log .chat-sys { color: var(--text-dim); font-style: italic; }
+.hud-chat-log .chat-me { color: #c4b5fd; }
+.hud-chat-log .chat-me .chat-name { color: #a78bfa; }
+.hud-chat-log .chat-name {
+  display: inline-block;
+  font-weight: 900;
+  color: var(--accent-cyan);
+  margin-right: 4px;
+}
+.hud-chat-log .chat-time {
+  float: right;
+  font-size: 8.5px;
+  color: rgba(148, 163, 184, 0.75);
+  margin-left: 4px;
+}
+
+.hud-chat-form {
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.hud-chat-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  color: #fff;
+  font-family: inherit;
+  font-size: 11px;
+  padding: 5px 8px;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.hud-chat-input::placeholder { color: rgba(148, 163, 184, 0.8); }
+.hud-chat-input:focus { border-color: rgba(168, 85, 247, 0.75); }
+
+.hud-chat-send {
+  flex: 0 0 auto;
+  width: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(168, 85, 247, 0.55);
+  background: linear-gradient(135deg, #7c3aed, #a855f7);
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.hud-chat-send:active { transform: scale(0.94); }
+
+/* Hızlı mesajlar: tek dokunuşla gönder */
+.hud-chat-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 6px 6px;
+}
+
+.hud-chat-quick button {
+  flex: 1 1 auto;
+  padding: 3px 5px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.hud-chat-quick button:hover { background: rgba(168, 85, 247, 0.22); color: #fff; }
+
+/* Küçültülmüş hâl: sadece başlık + son mesaj */
+.hud-chat.minimized .hud-chat-log,
+.hud-chat.minimized .hud-chat-form,
+.hud-chat.minimized .hud-chat-quick {
+  display: none;
+}
+
+.hud-chat.minimized .hud-chat-head {
+  border-bottom: none;
+}
+
+/* Sohbete yazarken araç gaz vermesin diye: giriş alanı odaklıyken HUD soluklaşır */
+.hud-chat.typing .hud-chat-head { background: linear-gradient(135deg, rgba(168, 85, 247, 0.32), rgba(0, 229, 255, 0.14)); }
+
+/* Mobil: harita zaten küçük, chat en altta daraltılmış dursun */
+body.mode-mobile .hud-chat {
+  width: 168px;
+}
+
+body.mode-mobile .hud-chat-log {
+  max-height: 76px;
+  font-size: 10px;
+}
+
+@media (max-width: 900px) {
+  #hud-bottom-left .controls-hint { display: none; }
+}
+
+@media (max-width: 560px) {
+  /* Mobilde sohbet tamamen gizlenmez: küçük ama kullanılabilir kalır */
+  body.mode-mobile .hud-chat { width: 150px; }
+  body.mode-mobile .hud-chat-quick button:nth-child(n + 3) { display: none; }
+}

@@ -278,7 +278,7 @@ export const CARS_CATALOG = [
       gripRecovery: 3.4,
     },
     exhausts: [[0.44, 0.23, -2.26]],
-    paintableMaterial: null,
+    paintableMaterial: "BODY",
   },
   {
     id: "240sx",
@@ -310,7 +310,7 @@ export const CARS_CATALOG = [
       gripRecovery: 3.2,
     },
     exhausts: [[0.48, 0.21, -2.22]],
-    paintableMaterial: null,
+    paintableMaterial: "remap180__prim_env_2_spec",
   },
   {
     id: "s14",
@@ -345,7 +345,9 @@ export const CARS_CATALOG = [
       [0.48, 0.24, -2.20],
       [-0.48, 0.24, -2.20],
     ],
-    paintableMaterial: "S14_BodyPaint",
+    // Not: S14 modelinde "S14_BodyPaint" malzemesi gövdenin yalnızca küçük bir
+    // parçasını kaplıyor (ölçüldü); geniş paneli otomatik seçici bulur.
+    paintableMaterial: null,
     defaultPaint: "#2985eb",
     paintPresets: [
       { name: "Bayside Mavi", hex: "#2985eb" },
@@ -389,7 +391,7 @@ export const CARS_CATALOG = [
       [0.52, 0.22, -2.24],
       [-0.52, 0.22, -2.24],
     ],
-    paintableMaterial: null,
+    paintableMaterial: "body",
   },
   {
     id: "ae86",
@@ -421,7 +423,7 @@ export const CARS_CATALOG = [
       gripRecovery: 4.0,
     },
     exhausts: [[0.4, 0.24, -2.0]],
-    paintableMaterial: null,
+    paintableMaterial: "Body",
   },
   {
     id: "gtr_r35",
@@ -456,7 +458,7 @@ export const CARS_CATALOG = [
       [0.5, 0.28, -2.26],
       [-0.5, 0.28, -2.26],
     ],
-    paintableMaterial: null,
+    paintableMaterial: "nNissan_GTRTNR4_2017PaintTNR_Material_002",
   },
   {
     id: "challenger",
@@ -491,7 +493,7 @@ export const CARS_CATALOG = [
       [0.52, 0.26, -2.3],
       [-0.52, 0.26, -2.3],
     ],
-    paintableMaterial: null,
+    paintableMaterial: "dDodge_ChallengerSRTSuperStockRewardRecycled_2021Paint_Material1",
   },
   {
     id: "civic",
@@ -523,7 +525,7 @@ export const CARS_CATALOG = [
       gripRecovery: 4.1,
     },
     exhausts: [[0.42, 0.22, -2.05]],
-    paintableMaterial: null,
+    paintableMaterial: "capaint",
   },
   {
     id: "civic_hx",
@@ -555,6 +557,6 @@ export const CARS_CATALOG = [
       gripRecovery: 4.4,
     },
     exhausts: [[0.40, 0.24, -2.02]],
-    paintableMaterial: null,
+    paintableMaterial: "material_17",
   },
 ];

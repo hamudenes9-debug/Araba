@@ -4,7 +4,8 @@ Three.js ile yazılmış, **tek HTML dosyasında** çalışan 3D drift oyunu.
 Cougar Circuit pisti, **15 efsane araç**, dokunmatik + klavye kontrolü,
 **ana menü (Araba · Oyun · Mağaza)**, **para/kod destekli mağaza** ve
 **online yarış** (oda kur / kodla katıl / rastgele eşleş, 90 sn drift sprinti),
-**TAKIL modu** (serbest sürüş + sohbet), **gündüz/gece döngüsü** ve **15 araç**.
+**TAKIL modu** (serbest sürüş + sohbet), **gündüz/gece döngüsü**, **farlar**,
+**korna**, **haritada diğer oyuncular** ve **her araçta renk değiştirme**.
 itch.io HTML5 gömülmeleriyle uyumludur.
 
 > **Tek dosya sürümü:** [`HOT_DRIFT.html`](./HOT_DRIFT.html) — indir, çift tıkla, oyna.
@@ -43,11 +44,26 @@ Geliştirme sunucusu iki sürüm sunar:
 | **`M`** | **Mağaza** (araç satın al · promo kodu gir) |
 | `1`–`9`, `0` | Doğrudan araç seçimi (yalnızca sahip oldukların) |
 | `Q` | Kolay drift asistanı aç/kapa |
+| **`F`** | **Farlar** aç/kapat (hava kararınca kendiliğinden yanar) |
+| **`H`** | **Korna** — basılı tut (odadaki diğer oyuncular duyar) |
+| **`T`** | **Sohbet** — haritanın yanındaki panele yaz |
 | `C` | Kamera modu · `R` yola dön · `V` ses · `ESC` ana menü |
 
 ### Mobil Modu
 Ekranın altında dokunmatik gaz/fren pedalları, kaydırmalı direksiyon pedi ve
 el freni düğmesi bulunur. Sağ üstteki garaj düğmesiyle araç değiştirilir.
+
+---
+
+## 💡 Farlar · 🎨 Renk · 📣 Korna · 💬 Sohbet
+
+| Özellik | Nasıl çalışır |
+| --- | --- |
+| **Farlar** | `F` ile aç/kapat. Ön tamponda iki far gözü, yolu aydınlatan huzme konisi ve gerçek `SpotLight`. Gündüz hiç yanmaz, akşam/gece **otomatik** devreye girer (gölge üretmez → mobilde 60 FPS). |
+| **Renk değiştirme** | `E` → garaj → **🎨 renk seçici**. Artık **15 aracın hepsinde** çalışır: gövde malzemesi modele göre otomatik bulunur (`src/game/CarPaint.js`). 14 hazır renk + `↺` orijinal + **serbest renk seçici** (istediğin ton). Dokulu boyalarda (R34 şeritleri, Veilside deseni) desen korunur, renk tonlanır. Seçilen renk **online odadaki diğer oyunculara da** yansır. |
+| **Korna** | `H` basılı tut veya 📣 düğmesi. Çift tonlu (415 + 523 Hz) korna sesi; odadaki diğer oyuncular mesafeye göre kısılan sesle duyar, aracın üstünde işaret belirir. |
+| **Sohbet** | Haritanın hemen yanında canlı sohbet paneli — oyun sürerken görünür. `T` ile açıp yaz, `Enter` ile gönder, `–` ile küçült. Mobil için hızlı mesaj düğmeleri (Selam 👋 / Drift? 🔥 / Korna 📣 / GG 🏁). Tek başınayken de çalışır. |
+| **Haritada birbirimiz** | Minimap'te diğer oyuncular **mor nokta + isim kısaltması** olarak çizilir, sol üstte "● N OYUNCU" sayacı görünür. |
 
 ---
 
@@ -230,13 +246,15 @@ scripts/
   render_compare.mjs         Orijinal/optimize model görsel karşılaştırma (QA)
 
 tests/
-  geometry.test.mjs          Boyut + rig doğrulaması (10 araç)
-  gameplay.test.mjs          Fizik/drift davranışı (10 araç)
+  geometry.test.mjs          Boyut + rig doğrulaması (15 araç)
+  gameplay.test.mjs          Fizik/drift davranışı (15 araç)
   shop.test.mjs              Ekonomi + menü/mağaza DOM + uçtan uca kod/satın alma
   online.test.mjs            Oda kur/katıl/rastgele, hazır, geri sayım, sıralama (mock PeerJS)
   ui-online.test.mjs         Online DOM/CSS/kablolama kontrolü
   e2e-online.test.mjs        İki gerçek oyun penceresi: oda → katıl → araç → geri sayım → yarış
   e2e-cruise.test.mjs        Takıl modu + sohbet (iki pencere) + gündüz/gece + chunk/kalite
+  features.test.mjs          Far · renk · korna · sohbet · minimap (49 kontrol)
+  e2e-social.test.mjs        İki pencere: minimap, korna, renk senkronu (21 kontrol)
   boot.test.mjs              Yükleme akışı: mutlu yol, bozuk GLB, eski tarayıcı, offline
   shipped.test.mjs           Dağıtılan dosyaların duman testi
 ```
@@ -271,6 +289,19 @@ tarafından otomatik doğrulanır.
 
 ## 📦 Sürüm geçmişi
 
+- **v1.12.0** — **Farlar, her araçta renk değiştirme, korna, harita yanı sohbet
+  ve minimap'te diğer oyuncular.**
+  Farlar `F` ile açılıp kapanıyor, akşam/gece otomatik yanıyor (far gözü +
+  huzme + `SpotLight`, gölge yok). Renk seçici eskiden yalnızca 6 araçta
+  çalışıyordu ve iki araçta yanlış malzemeyi boyuyordu; yeni `src/game/CarPaint.js`
+  gövdeyi modelden buluyor → **15/15 araç** boyanıyor, 14 hazır renk + serbest
+  renk seçici, doku deseni korunuyor. Korna (`H`) çift tonlu ve **ağ üzerinden
+  yayınlanıyor** (uzaktaki oyuncular duyuyor). Sohbet artık haritanın yanında
+  kalıcı bir panel; `T` ile yazılıyor, hızlı mesaj düğmeleri var. Minimap'te
+  diğer oyuncular mor nokta + isimle çiziliyor. Araç rengi konum paketine
+  eklendi (`paint`), böylece karşı taraf da doğru rengi görüyor.
+  Yeni testler: `tests/features.test.mjs` (49 kontrol), `tests/e2e-social.test.mjs`
+  (21 kontrol — iki pencere: minimap, korna, renk senkronu, sohbet).
 - **v1.11.0** — **Honda Civic EK Coupe** eklendi (kullanıcının GitHub'a yüklediği
   `civic_honda_2004 (1).glb`). Ham model 9.2 m'lik görünmez bir gölge düzlemi
   yüzünden 2 kat küçük ölçekleniyordu; ölçü artık yalnızca gerçek araç
