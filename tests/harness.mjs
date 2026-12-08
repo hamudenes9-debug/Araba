@@ -35,6 +35,7 @@ export const ASSETS = [
   ["b64-challenger-glb", "dodge_challenger_srt.glb"],
   ["b64-civic-glb", "honda_civic_si.glb"],
   ["b64-ae86-glb", "toyota_ae86_drift.glb"],
+  ["b64-civic-hx-glb", "civic_hx.glb"],
 ];
 
 /** three.js'in doğrudan okuduğu WebGL sabitleri. */

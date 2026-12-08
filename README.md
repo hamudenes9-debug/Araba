@@ -1,10 +1,10 @@
 # 🔥 HOT DRİFT
 
 Three.js ile yazılmış, **tek HTML dosyasında** çalışan 3D drift oyunu.
-Cougar Circuit pisti, **14 efsane araç**, dokunmatik + klavye kontrolü,
+Cougar Circuit pisti, **15 efsane araç**, dokunmatik + klavye kontrolü,
 **ana menü (Araba · Oyun · Mağaza)**, **para/kod destekli mağaza** ve
 **online yarış** (oda kur / kodla katıl / rastgele eşleş, 90 sn drift sprinti),
-**TAKIL modu** (serbest sürüş + sohbet) ve **gündüz/gece döngüsü**.
+**TAKIL modu** (serbest sürüş + sohbet), **gündüz/gece döngüsü** ve **15 araç**.
 itch.io HTML5 gömülmeleriyle uyumludur.
 
 > **Tek dosya sürümü:** [`HOT_DRIFT.html`](./HOT_DRIFT.html) — indir, çift tıkla, oyna.
@@ -51,7 +51,7 @@ el freni düğmesi bulunur. Sağ üstteki garaj düğmesiyle araç değiştirili
 
 ---
 
-## 🏎️ Araçlar (14)
+## 🏎️ Araçlar (15)
 
 1. **Nissan Skyline GT-R R34** — Brian'ın Fast & Furious R34'ü
 2. **2006 APR Lancer Evolution IX GSR** — Tokyo Drift (Sean)
@@ -67,6 +67,7 @@ el freni düğmesi bulunur. Sağ üstteki garaj düğmesiyle araç değiştirili
 12. **Nissan R35 PRO Drift** — gerçek GLB: AIMGAIN GT-R R35
 13. **Dodge Challenger SRT Hellcat** — gerçek GLB: SRT Super Stock
 14. **Honda Civic Si** — gerçek GLB: Honda Civic Si
+15. **Honda Civic EK Coupe** — 1996 Civic HX, 520 bin üçgenden süzülmüş tam detaylı model
 
 > **3D modeli olmayan araç yok.** Katalogdaki 14 aracın tamamı riglenmiş gerçek
 > GLB ile yüklenir; prosedürel gövdeyle çizilen araç kalmadı (BMW M2 Widebody
@@ -113,6 +114,7 @@ OYUN seçili modda başlar. Mağaza ayrıca oyun içinde `M`, garaj `E` tuşuyla
 | Nissan R35 PRO Drift (gerçek GLB) | 👑 EFSANE | 5.800.000 ₺ |
 | Dodge Challenger SRT Hellcat (gerçek GLB) | 🇺🇸 MUSCLE | 4.600.000 ₺ |
 | Honda Civic Si (gerçek GLB) | 🇯🇵 JDM | 620.000 ₺ |
+| Honda Civic EK Coupe (gerçek GLB) | 🇯🇵 JDM | 980.000 ₺ |
 
 - **Para kazanma:** drift puanı 1:1 ₺ olarak cüzdana yazılır (her 5.000 ₺'de bir diske kaydedilir).
 - **Başlangıç:** 15.000 ₺ + hediye Doğan SLX.
@@ -269,6 +271,16 @@ tarafından otomatik doğrulanır.
 
 ## 📦 Sürüm geçmişi
 
+- **v1.11.0** — **Honda Civic EK Coupe** eklendi (kullanıcının GitHub'a yüklediği
+  `civic_honda_2004 (1).glb`). Ham model 9.2 m'lik görünmez bir gölge düzlemi
+  yüzünden 2 kat küçük ölçekleniyordu; ölçü artık yalnızca gerçek araç
+  gövdelerinden alınıyor (239 mesh, düz levha atılıyor) → **1.87 × 1.44 × 4.42 m**,
+  yere tam oturuyor. 521.767 üçgen **213.559'a** sadeleştirildi (6.66 MB),
+  4 tekerlek düğümü konum eşleştirmesiyle bulunup oyunun rig'ine bağlandı
+  (`Steer_FL/Spin_FL` …) → tekerlekler dönüyor ve direksiyon çalışıyor.
+  Yeni araç: `scripts/import_car_glb.mjs` (elle eklenen GLB'yi tek komutla
+  oyuna hazırlar: ölçek, oturma, merkezleme, rig, sadeleştirme, cars_meta).
+  Katalog 15 araç, tek dosya 25.49 MB.
 - **v1.10.2** — **"Harita yüklenmiyor" düzeltildi** (v1.10.1 regresyonu).
   Chunk sistemi pistin büyük meshlerini (yol/zemin/duvar) "chunk'lamak anlamsız"
   diye filtreliyor, ama LOD yönetimi yine de onların `visible`/`castShadow`

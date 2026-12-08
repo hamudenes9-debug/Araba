@@ -379,6 +379,25 @@ function buildHtml(js) {
   check(r35.price > ae86.price && ae86.price > civic.price, "Fiyat sıralaması: Civic < AE86 < R35",
     `${civic.price.toLocaleString("tr-TR")} < ${ae86.price.toLocaleString("tr-TR")} < ${r35.price.toLocaleString("tr-TR")}`);
 
+  // --- Honda Civic EK Coupe (civic_hx): kullanıcı eklediği GLB ---
+  const hx = CARS_CATALOG.find((c) => c.id === "civic_hx");
+  check(!!hx, "Honda Civic EK Coupe katalogda");
+  if (hx) {
+    check(/Civic/i.test(hx.name) && !hx.procedural && hx.file.endsWith("civic_hx.glb"),
+      "Civic EK gerçek GLB modeliyle tanımlı", hx.file);
+    check(fs.existsSync(path.join(ROOT, "public", "models", "civic_hx.glb")),
+      "civic_hx.glb dosyası mevcut");
+    const meta = JSON.parse(fs.readFileSync(path.join(ROOT, "public", "models", "cars_meta.json"), "utf8"));
+    check(!!meta.civic_hx, "cars_meta.json'da civic_hx tekerlek pivotları var");
+    const w = meta.civic_hx?.wheels || {};
+    check(["FL", "FR", "RL", "RR"].every((k) => w[k] && Number.isFinite(w[k].pivot[0])),
+      "4 tekerlek pivotu tanımlı", Object.keys(w).join(","));
+    check(meta.civic_hx.size[2] > 4.0 && meta.civic_hx.size[2] < 4.9,
+      "Civic EK ölçüsü oyun standardında (4–4.9 m)", `${meta.civic_hx.size[2]} m`);
+    check(hx.price > 0 && hx.price < 2_000_000, "Civic EK fiyatı makul", String(hx.price));
+  }
+  check(CARS_CATALOG.length === 15, "Katalogda 15 araç var", String(CARS_CATALOG.length));
+
   // Kilitli araç seçilmeye çalışılırsa mağazaya yönlendirilir
   const lockedCar = CARS_CATALOG.find((c) => !api.wallet.owns(c.id));
   const beforeLocked = api.getCurrentCar().id;

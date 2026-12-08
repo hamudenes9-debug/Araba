@@ -36,6 +36,7 @@ const ASSET_MAP = {
   "dodge_challenger_srt.glb": { id: "b64-challenger-glb", type: "binary" },
   "honda_civic_si.glb": { id: "b64-civic-glb", type: "binary" },
   "toyota_ae86_drift.glb": { id: "b64-ae86-glb", type: "binary" },
+  "civic_hx.glb": { id: "b64-civic-hx-glb", type: "binary" },
 };
 
 const DEFAULT_TIMEOUT_MS = 25000;
