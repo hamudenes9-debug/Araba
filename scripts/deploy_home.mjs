@@ -41,7 +41,7 @@ function run(cmd, cmdArgs, cwd, silent = false) {
 
 // --- 1. kaynak dosyaları hazırla -------------------------------------------
 const portalDir = path.join(ROOT, "portal");
-const required = ["index.html", "hotdrift.jpg"];
+const required = ["index.html", "hotdrift-hero.jpg"];
 for (const f of required) {
   if (!fs.existsSync(path.join(portalDir, f))) {
     console.error(`EKSİK: portal/${f}`);

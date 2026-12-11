@@ -78,6 +78,17 @@ const server = http.createServer((req, res) => {
     sendFile(req, res, INDEX_PATH);
     return;
   }
+  // Portal önizlemesi (GitHub Pages açılış sayfası): /portal
+  if (urlPath === "/portal" || urlPath === "/portal/" || urlPath.startsWith("/portal/")) {
+    const rest = urlPath.replace(/^\/portal\/?/, "");
+    const file = path.join(ROOT, "portal", rest || "index.html");
+    if (file.startsWith(path.join(ROOT, "portal")) && fs.existsSync(file) && fs.statSync(file).isFile()) {
+      sendFile(req, res, file);
+      return;
+    }
+    sendFile(req, res, path.join(ROOT, "portal", "index.html"));
+    return;
+  }
   if (urlPath === "/single" || urlPath === "/hot-drift" || urlPath === "/HOT_DRIFT.html") {
     sendFile(req, res, SINGLE_PATH);
     return;

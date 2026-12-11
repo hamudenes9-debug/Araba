@@ -57,24 +57,23 @@ el freni düğmesi bulunur. Sağ üstteki garaj düğmesiyle araç değiştirili
 
 ## 🎮 Oyun Portalı (tüm oyunlar tek adreste)
 
-`portal/` klasörü, oyunların listelendiği açılış sayfasıdır. Koyu tema, oyun kartları,
-klavye gezinmesi ve mobil uyumludur; oyun sayısı ve yıl sayfada otomatik hesaplanır.
+`portal/` klasörü açılış sayfasıdır: gerçek 3D render kapak, oyun kartları,
+özellik şeridi, renk bandı. Koyu tema, paralaks, klavye gezinmesi, mobil uyumlu.
 
 | Adres | İçerik |
 | --- | --- |
-| `/Araba/` | Portal (şu an yayında) |
+| `/Araba/` | Portal (yayında) |
 | `/Araba/HOT_DRIFT/` | HOT DRİFT oyunu |
-| `/Osmgo/` | OSM GO |
-
-Kök adres (`https://hamudenes9-debug.github.io/`) için `Home` reposuna yayın gerekir:
+| `/Osmgo/` | OSM GO (ayrı repo) |
 
 ```bash
-npm run deploy:home          # Home reposuna portalı yayınla
-npm run deploy:home:dry      # sadece hazırla, push etme
+npm run art:portal      # kapak görselini yeniden render et
+npm run deploy:home     # portalı Home reposuna yayınla
 ```
 
-Yeni oyun eklendiğinde `portal/index.html` içindeki `#games` bölümüne bir `<a class="card">`
-eklemek yeterli.
+Kapak görseli `scripts/render_portal_art.mjs` ile üretilir (kendi rasterleştiricimiz;
+gece atmosferi, ıslak asfalt yansıması, bloom). Yeni oyun eklemek için
+`portal/index.html` içindeki `.games` bölümüne bir `<a class="card">` eklemek yeterli.
 
 ## 💡 Farlar · 🎨 Renk · 📣 Korna · 💬 Sohbet
 

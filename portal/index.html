@@ -1,472 +1,723 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="color-scheme" content="dark" />
-<title>hamudenes9 — Oyun Portalı</title>
-<meta name="description" content="hamudenes9-debug oyun portalı: HOT DRİFT 3D drift oyunu ve OSM GO. Tek tıkla tarayıcıda oyna." />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='50' font-size='48'%3E%F0%9F%8E%AE%3C/text%3E%3C/svg%3E" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>HAMUDENES9 — Oyun Portalı</title>
+<meta name="description" content="Tarayıcıda oynanan 3D oyunlar: HOT DRİFT drift yarışı ve OSM GO. Kurulum yok, hesap yok — tıkla ve oyna.">
+<meta property="og:title" content="HAMUDENES9 — Oyun Portalı">
+<meta property="og:description" content="HOT DRİFT · OSM GO — tarayıcıda oynanan 3D oyunlar.">
+<meta property="og:image" content="hotdrift-hero.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ff4d00'/%3E%3Cpath d='M18 44V20h6v9h16v-9h6v24h-6v-9H24v9z' fill='%23fff'/%3E%3C/svg%3E">
 <style>
-  :root {
-    --bg: #070912;
-    --panel: rgba(18, 22, 38, 0.72);
-    --panel-hi: rgba(30, 36, 58, 0.9);
-    --border: rgba(255, 255, 255, 0.1);
-    --text: #f1f5f9;
-    --dim: #94a3b8;
-    --hot: #ff4500;
-    --cyan: #00e5ff;
-    --purple: #a855f7;
-    --gold: #fbbf24;
-    --green: #22c55e;
+/* ============================================================
+   TASARIM SİSTEMİ
+   ============================================================ */
+:root{
+  --bg:#06070c;
+  --bg-2:#0a0c14;
+  --ink:#f2f5fa;
+  --dim:#8b93a7;
+  --dim-2:#5f6779;
+  --line:rgba(255,255,255,.08);
+  --line-2:rgba(255,255,255,.14);
+  --hot:#ff4d00;
+  --hot-2:#ff8a3d;
+  --cyan:#22d3ee;
+  --violet:#8b5cf6;
+  --radius:20px;
+  --pad:clamp(20px,5vw,72px);
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:"Inter","SF Pro Display","Segoe UI",system-ui,-apple-system,sans-serif;
+  font-size:16px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+  overflow-x:hidden;
+}
+
+/* film grenli doku */
+body::after{
+  content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;opacity:.028;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.wrap{max-width:1280px;margin:0 auto;padding:0 var(--pad)}
+a{color:inherit}
+
+/* ============================================================
+   ÜST MENÜ
+   ============================================================ */
+.nav{
+  position:fixed;top:0;left:0;right:0;z-index:100;
+  display:flex;align-items:center;justify-content:space-between;gap:20px;
+  padding:18px var(--pad);
+  transition:background .35s var(--ease),border-color .35s var(--ease),padding .35s var(--ease),backdrop-filter .35s;
+  border-bottom:1px solid transparent;
+}
+.nav.stuck{
+  background:rgba(6,7,12,.82);
+  backdrop-filter:blur(18px) saturate(1.4);
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);
+  border-bottom-color:var(--line);
+  padding-top:12px;padding-bottom:12px;
+}
+
+.logo{display:flex;align-items:center;gap:11px;text-decoration:none;flex-shrink:0}
+.logo-mark{
+  width:38px;height:38px;border-radius:11px;display:grid;place-items:center;
+  background:linear-gradient(140deg,var(--hot),#b91c1c 60%,#7c2d12);
+  box-shadow:0 6px 20px rgba(255,77,0,.35),inset 0 1px 0 rgba(255,255,255,.35);
+  font-weight:900;font-size:15px;letter-spacing:-.5px;
+}
+.logo-txt strong{display:block;font-size:13px;letter-spacing:.16em;font-weight:800;line-height:1.2}
+.logo-txt span{display:block;font-size:9.5px;letter-spacing:.24em;color:var(--dim-2);font-weight:700;text-transform:uppercase}
+
+.nav-links{display:flex;align-items:center;gap:4px}
+.nav-links a{
+  font-size:12.5px;font-weight:700;letter-spacing:.02em;color:var(--dim);
+  text-decoration:none;padding:9px 14px;border-radius:10px;
+  transition:color .2s,background .2s;
+}
+.nav-links a:hover{color:var(--ink);background:rgba(255,255,255,.055)}
+
+.nav-cta{
+  display:inline-flex;align-items:center;gap:8px;
+  font-size:12.5px;font-weight:800;text-decoration:none;
+  padding:10px 17px;border-radius:11px;color:#fff;
+  background:linear-gradient(100deg,var(--hot),#ff7a29);
+  box-shadow:0 8px 22px -6px rgba(255,77,0,.75);
+  transition:transform .2s var(--ease),box-shadow .2s;
+}
+.nav-cta:hover{transform:translateY(-1px);box-shadow:0 12px 28px -6px rgba(255,77,0,.9)}
+
+/* ============================================================
+   HERO
+   ============================================================ */
+.hero{
+  position:relative;min-height:clamp(640px,92vh,940px);
+  display:flex;align-items:center;
+  padding:120px 0 40px;overflow:hidden;
+}
+
+.hero-bg{position:absolute;inset:0;z-index:0;pointer-events:none}
+.hero-bg img{
+  position:absolute;top:0;right:-6%;height:100%;width:min(78%,1080px);
+  object-fit:cover;object-position:center center;
+  opacity:.92;
+  /* görseli sol tarafa karıştır */
+  mask-image:linear-gradient(105deg,transparent 0%,rgba(0,0,0,.35) 22%,#000 52%,#000 100%);
+  -webkit-mask-image:linear-gradient(105deg,transparent 0%,rgba(0,0,0,.35) 22%,#000 52%,#000 100%);
+  will-change:transform;
+}
+.hero-bg::after{
+  content:"";position:absolute;inset:0;
+  background:
+    radial-gradient(70% 60% at 18% 48%,rgba(6,7,12,.94) 0%,rgba(6,7,12,.55) 46%,transparent 74%),
+    linear-gradient(180deg,rgba(6,7,12,.75) 0%,transparent 26%,transparent 62%,var(--bg) 97%);
+}
+
+/* ince ızgara */
+.hero-grid{
+  position:absolute;inset:0;z-index:0;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);
+  background-size:72px 72px;
+  mask-image:radial-gradient(60% 70% at 60% 40%,#000 0%,transparent 78%);
+  -webkit-mask-image:radial-gradient(60% 70% at 60% 40%,#000 0%,transparent 78%);
+}
+
+.hero-inner{position:relative;z-index:2;max-width:640px}
+
+.eyebrow{
+  display:inline-flex;align-items:center;gap:9px;
+  font-size:10.5px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;
+  color:var(--dim);
+  padding:7px 13px 7px 9px;border-radius:99px;
+  border:1px solid var(--line-2);background:rgba(255,255,255,.035);
+  backdrop-filter:blur(10px);margin-bottom:26px;
+}
+.eyebrow i{
+  width:6px;height:6px;border-radius:50%;background:#22c55e;
+  box-shadow:0 0 0 3px rgba(34,197,94,.18);
+  animation:pulse 2.4s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(.82)}}
+
+.hero h1{
+  font-size:clamp(56px,11.5vw,140px);
+  line-height:.86;letter-spacing:-.045em;font-weight:900;
+  margin-bottom:22px;
+}
+.hero h1 .word{
+  display:block;
+  background:linear-gradient(178deg,#fff 22%,#ffb27a 68%,var(--hot) 100%);
+  -webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 18px 44px rgba(255,77,0,.28));
+}
+.hero h1 .word-2{
+  font-size:.52em;letter-spacing:-.02em;
+  -webkit-text-fill-color:var(--dim);color:var(--dim);
+  -webkit-text-stroke:.8px rgba(255,255,255,.5);
+  margin-top:.06em;
+}
+
+.hero-lede{
+  font-size:clamp(14.5px,1.6vw,17px);line-height:1.72;color:#b3bccd;
+  max-width:480px;margin-bottom:32px;
+}
+.hero-lede b{color:#fff;font-weight:700}
+
+.hero-actions{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:44px}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  font-size:14px;font-weight:800;letter-spacing:.015em;text-decoration:none;
+  padding:15px 26px;border-radius:14px;border:1px solid transparent;
+  transition:transform .22s var(--ease),box-shadow .22s,background .22s,border-color .22s;
+  cursor:pointer;
+}
+.btn svg{width:15px;height:15px;flex-shrink:0}
+
+.btn-primary{
+  color:#fff;
+  background:linear-gradient(100deg,#ff4d00,#ff8a29);
+  box-shadow:0 16px 40px -12px rgba(255,77,0,.85),inset 0 1px 0 rgba(255,255,255,.28);
+}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 22px 50px -12px rgba(255,77,0,1),inset 0 1px 0 rgba(255,255,255,.35)}
+.btn-primary:active{transform:translateY(0)}
+
+.btn-ghost{
+  color:var(--ink);border-color:var(--line-2);background:rgba(255,255,255,.045);
+  backdrop-filter:blur(8px);
+}
+.btn-ghost:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.26);transform:translateY(-2px)}
+
+/* istatistik şeridi */
+.hero-stats{
+  display:flex;gap:0;flex-wrap:wrap;
+  border-top:1px solid var(--line);padding-top:22px;max-width:520px;
+}
+.hero-stats > div{padding-right:clamp(20px,3.4vw,42px);margin-right:clamp(20px,3.4vw,42px);border-right:1px solid var(--line)}
+.hero-stats > div:last-child{border-right:0;margin-right:0;padding-right:0}
+.hero-stats b{display:block;font-size:clamp(21px,2.6vw,29px);font-weight:900;letter-spacing:-.03em;line-height:1.1}
+.hero-stats span{display:block;font-size:9.5px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--dim-2);margin-top:5px}
+
+/* aşağı kaydır işareti */
+.scroll-cue{
+  position:absolute;bottom:26px;left:50%;transform:translateX(-50%);z-index:3;
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+  font-size:9px;font-weight:800;letter-spacing:.26em;color:var(--dim-2);text-transform:uppercase;
+}
+.scroll-cue span{width:1px;height:34px;background:linear-gradient(var(--dim-2),transparent);animation:drop 2s ease-in-out infinite}
+@keyframes drop{0%,100%{opacity:.2;transform:scaleY(.5)}50%{opacity:1;transform:scaleY(1)}}
+
+/* ============================================================
+   BÖLÜM BAŞLIKLARI
+   ============================================================ */
+section{position:relative;z-index:2}
+.sec-head{
+  display:flex;align-items:flex-end;justify-content:space-between;gap:24px;
+  margin-bottom:clamp(26px,3.5vw,44px);
+}
+.sec-head h2{
+  font-size:clamp(26px,3.4vw,40px);letter-spacing:-.035em;font-weight:900;line-height:1.05;
+}
+.sec-head h2 em{
+  font-style:normal;display:block;
+  font-size:11px;letter-spacing:.24em;font-weight:800;color:var(--hot-2);
+  text-transform:uppercase;margin-bottom:10px;
+}
+.sec-head p{font-size:13.5px;color:var(--dim);max-width:330px;line-height:1.65}
+
+/* ============================================================
+   OYUN KARTLARI
+   ============================================================ */
+.games{display:grid;grid-template-columns:1.42fr 1fr;gap:18px}
+
+.card{
+  position:relative;display:flex;flex-direction:column;justify-content:flex-end;
+  border-radius:var(--radius);overflow:hidden;text-decoration:none;
+  border:1px solid var(--line);
+  background:var(--bg-2);
+  min-height:400px;
+  isolation:isolate;
+  transition:transform .4s var(--ease),border-color .4s,box-shadow .4s;
+}
+.card:hover{transform:translateY(-4px);border-color:var(--line-2);box-shadow:0 34px 70px -30px rgba(0,0,0,.9)}
+.card:focus-visible{outline:2px solid var(--hot);outline-offset:3px}
+
+.card-art{position:absolute;inset:0;z-index:-2;overflow:hidden}
+.card-art img,.card-art .art-fill{
+  width:100%;height:100%;object-fit:cover;display:block;
+  transition:transform .8s var(--ease),filter .5s;
+}
+.card:hover .card-art img{transform:scale(1.06)}
+.card::before{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(180deg,rgba(6,7,12,.1) 0%,rgba(6,7,12,.55) 46%,rgba(6,7,12,.96) 88%);
+}
+/* imleci takip eden ışık */
+.card::after{
+  content:"";position:absolute;inset:0;z-index:-1;opacity:0;
+  background:radial-gradient(340px circle at var(--mx,50%) var(--my,50%),rgba(255,140,60,.16),transparent 62%);
+  transition:opacity .4s;
+}
+.card:hover::after{opacity:1}
+.card.cyan::after{background:radial-gradient(340px circle at var(--mx,50%) var(--my,50%),rgba(34,211,238,.18),transparent 62%)}
+
+.card-body{padding:clamp(20px,2.4vw,30px);position:relative}
+.card-badges{position:absolute;top:clamp(16px,2.4vw,24px);left:clamp(20px,2.4vw,30px);display:flex;gap:7px;flex-wrap:wrap;z-index:2}
+.badge{
+  font-size:9px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;
+  padding:6px 10px;border-radius:7px;
+  border:1px solid rgba(255,255,255,.2);background:rgba(10,12,20,.62);
+  backdrop-filter:blur(8px);
+}
+.badge.live{background:rgba(34,197,94,.92);color:#04140a;border-color:transparent;display:inline-flex;align-items:center;gap:5px}
+.badge.live::before{content:"";width:5px;height:5px;border-radius:50%;background:#04140a;animation:pulse 2s infinite}
+.badge.hot{background:linear-gradient(100deg,var(--hot),#ff8a29);border-color:transparent}
+
+.card-title{
+  font-size:clamp(25px,3vw,36px);font-weight:900;letter-spacing:-.035em;line-height:1;
+  display:flex;align-items:center;gap:10px;margin-bottom:11px;
+}
+.card-desc{font-size:13.5px;line-height:1.65;color:#a8b1c2;max-width:44ch;margin-bottom:18px}
+.card-desc b{color:#e6ebf5;font-weight:700}
+
+.card-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  padding-top:16px;border-top:1px solid rgba(255,255,255,.09)}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{
+  font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+  padding:5px 9px;border-radius:6px;color:#c3ccdb;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.09);
+}
+.play{
+  display:inline-flex;align-items:center;gap:8px;
+  font-size:12.5px;font-weight:900;letter-spacing:.04em;
+  padding:11px 18px;border-radius:11px;color:#fff;
+  background:linear-gradient(100deg,var(--hot),#ff8a29);
+  box-shadow:0 10px 26px -10px rgba(255,77,0,.9);
+  transition:gap .25s var(--ease),box-shadow .25s;
+}
+.card:hover .play{gap:12px;box-shadow:0 14px 32px -10px rgba(255,77,0,1)}
+.card.cyan .play{background:linear-gradient(100deg,#0e7490,var(--cyan));color:#03181d;box-shadow:0 10px 26px -10px rgba(34,211,238,.85)}
+
+/* OSM GO — grafik kart */
+.art-fill{position:absolute;inset:0}
+.art-fill.osm{
+  background:
+    radial-gradient(120% 90% at 78% 8%,rgba(34,211,238,.34),transparent 58%),
+    radial-gradient(90% 80% at 12% 100%,rgba(139,92,246,.34),transparent 62%),
+    linear-gradient(160deg,#08141c 0%,#0b1220 46%,#12081f 100%);
+}
+.art-fill.osm::before{
+  content:"";position:absolute;inset:0;
+  background-image:linear-gradient(rgba(34,211,238,.10) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(34,211,238,.10) 1px,transparent 1px);
+  background-size:34px 34px;
+  mask-image:radial-gradient(70% 60% at 72% 26%,#000,transparent 76%);
+  -webkit-mask-image:radial-gradient(70% 60% at 72% 26%,#000,transparent 76%);
+}
+.art-mark{
+  position:absolute;top:36px;right:26px;width:min(46%,190px);height:auto;opacity:.92;
+  filter:drop-shadow(0 0 22px rgba(34,211,238,.55));
+}
+
+/* "yakında" kartı */
+.card.soon{
+  min-height:220px;border-style:dashed;border-color:rgba(255,255,255,.13);
+  background:linear-gradient(160deg,rgba(255,255,255,.028),transparent);
+  cursor:default;
+}
+.card.soon:hover{transform:none;box-shadow:none}
+.card.soon .card-title{font-size:20px;color:#c9d1de}
+.card.soon .card-desc{margin-bottom:0;font-size:12.5px;color:var(--dim-2)}
+
+/* ============================================================
+   ÖZELLİK ŞERİDİ
+   ============================================================ */
+.features{
+  margin-top:clamp(56px,8vw,104px);
+  display:grid;grid-template-columns:repeat(4,1fr);gap:12px;
+}
+.feat{
+  padding:22px 20px;border-radius:16px;
+  border:1px solid var(--line);background:linear-gradient(170deg,rgba(255,255,255,.045),rgba(255,255,255,.012));
+  transition:border-color .3s,transform .3s var(--ease),background .3s;
+}
+.feat:hover{border-color:rgba(255,255,255,.2);transform:translateY(-3px);background:linear-gradient(170deg,rgba(255,255,255,.075),rgba(255,255,255,.02))}
+.feat-ico{
+  width:34px;height:34px;border-radius:10px;display:grid;place-items:center;margin-bottom:13px;
+  background:rgba(255,77,0,.14);border:1px solid rgba(255,77,0,.3);color:#ff9a5e;
+}
+.feat-ico svg{width:16px;height:16px}
+.feat h3{font-size:13px;font-weight:800;letter-spacing:.01em;margin-bottom:5px}
+.feat p{font-size:11.5px;line-height:1.55;color:var(--dim)}
+
+/* ============================================================
+   RENK BANDI
+   ============================================================ */
+.paint-band{
+  margin-top:clamp(56px,8vw,104px);
+  display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,4vw,56px);align-items:center;
+  padding:clamp(24px,3.6vw,48px);
+  border:1px solid var(--line);border-radius:var(--radius);
+  background:
+    radial-gradient(90% 130% at 100% 0%,rgba(255,77,0,.13),transparent 60%),
+    linear-gradient(170deg,rgba(255,255,255,.035),rgba(255,255,255,.008));
+  overflow:hidden;
+}
+.paint-band h2{font-size:clamp(23px,2.8vw,33px);letter-spacing:-.03em;line-height:1.14;margin-bottom:12px;font-weight:900}
+.paint-band p{font-size:13.5px;line-height:1.7;color:var(--dim);max-width:44ch}
+.paint-band .swatches{display:flex;gap:7px;margin-top:20px;flex-wrap:wrap}
+.sw{width:22px;height:22px;border-radius:7px;border:1px solid rgba(255,255,255,.22);box-shadow:0 4px 12px rgba(0,0,0,.5)}
+.paint-shot{
+  border-radius:14px;overflow:hidden;border:1px solid var(--line-2);
+  box-shadow:0 30px 60px -30px #000;
+  transform:rotate(-1.2deg);
+  transition:transform .6s var(--ease);
+}
+.paint-band:hover .paint-shot{transform:rotate(0) scale(1.015)}
+.paint-shot img{width:100%;display:block}
+
+/* ============================================================
+   ALT BİLGİ
+   ============================================================ */
+.foot{
+  margin-top:clamp(64px,9vw,120px);
+  padding:clamp(30px,4vw,44px) 0 40px;
+  border-top:1px solid var(--line);
+  display:flex;align-items:center;justify-content:space-between;gap:22px;flex-wrap:wrap;
+  font-size:11.5px;color:var(--dim-2);
+}
+.foot-links{display:flex;gap:18px;flex-wrap:wrap}
+.foot a{text-decoration:none;font-weight:700;color:var(--dim);transition:color .2s}
+.foot a:hover{color:var(--ink)}
+
+/* ============================================================
+   GİRİŞ ANİMASYONLARI
+   ============================================================ */
+.reveal{opacity:0;transform:translateY(22px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
+.reveal.in{opacity:1;transform:none}
+
+/* ============================================================
+   DUYARLI TASARIM
+   ============================================================ */
+@media (max-width:1000px){
+  .games{grid-template-columns:1fr}
+  .features{grid-template-columns:repeat(2,1fr)}
+  .paint-band{grid-template-columns:1fr}
+  .hero-bg img{width:100%;right:0;opacity:.5;
+    mask-image:linear-gradient(180deg,transparent 0%,#000 34%,#000 72%,transparent 100%);
+    -webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 34%,#000 72%,transparent 100%);
   }
+  .hero-inner{max-width:none}
+  .hero-bg::after{background:linear-gradient(180deg,rgba(6,7,12,.55) 0%,rgba(6,7,12,.7) 40%,var(--bg) 96%)}
+}
 
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+@media (max-width:720px){
+  .nav-links{display:none}
+  .hero{padding-top:104px;min-height:auto;padding-bottom:64px}
+  .hero h1{font-size:clamp(46px,15vw,72px)}
+  .hero-stats{max-width:none}
+  .hero-stats > div{padding-right:18px;margin-right:18px}
+  .card{min-height:340px}
+  .scroll-cue{display:none}
+  .sec-head{flex-direction:column;align-items:flex-start;gap:12px}
+}
 
-  body {
-    min-height: 100vh;
-    background:
-      radial-gradient(circle at 12% 0%, rgba(255, 69, 0, 0.22), transparent 45%),
-      radial-gradient(circle at 88% 8%, rgba(0, 229, 255, 0.16), transparent 42%),
-      radial-gradient(circle at 50% 120%, rgba(168, 85, 247, 0.18), transparent 55%),
-      var(--bg);
-    color: var(--text);
-    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-    -webkit-font-smoothing: antialiased;
-    padding: 0 18px 64px;
-  }
-
-  /* ince ızgara dokusu */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    background-image:
-      linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-    background-size: 56px 56px;
-    mask-image: radial-gradient(circle at 50% 20%, #000 30%, transparent 78%);
-    z-index: 0;
-  }
-
-  .wrap { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; }
-
-  /* ---------------- Başlık ---------------- */
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 26px 2px 8px;
-    flex-wrap: wrap;
-  }
-
-  .brand { display: flex; align-items: center; gap: 12px; }
-
-  .brand-mark {
-    width: 46px; height: 46px;
-    display: grid; place-items: center;
-    border-radius: 14px;
-    font-size: 23px;
-    background: linear-gradient(140deg, rgba(255, 69, 0, 0.9), rgba(168, 85, 247, 0.85));
-    box-shadow: 0 10px 26px rgba(255, 69, 0, 0.28);
-  }
-
-  .brand-text strong {
-    display: block;
-    font-size: 17px;
-    letter-spacing: 0.4px;
-  }
-  .brand-text span {
-    font-size: 11.5px;
-    color: var(--dim);
-    font-weight: 600;
-    letter-spacing: 1.4px;
-    text-transform: uppercase;
-  }
-
-  .top-links { display: flex; gap: 8px; flex-wrap: wrap; }
-
-  .top-links a {
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--dim);
-    text-decoration: none;
-    padding: 8px 13px;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    background: rgba(255, 255, 255, 0.035);
-    transition: 0.18s ease;
-  }
-  .top-links a:hover { color: #fff; border-color: rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.08); }
-
-  /* ---------------- Hero ---------------- */
-  .hero { padding: 34px 2px 30px; }
-
-  .hero h1 {
-    font-size: clamp(30px, 6vw, 52px);
-    line-height: 1.04;
-    letter-spacing: -1.2px;
-    font-weight: 900;
-    max-width: 760px;
-  }
-
-  .hero h1 em {
-    font-style: normal;
-    background: linear-gradient(96deg, var(--hot), var(--gold) 55%, var(--cyan));
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-
-  .hero p {
-    margin-top: 14px;
-    max-width: 620px;
-    color: var(--dim);
-    font-size: 15px;
-    line-height: 1.6;
-  }
-
-  .stats {
-    display: flex;
-    gap: 10px;
-    margin-top: 22px;
-    flex-wrap: wrap;
-  }
-
-  .stat {
-    padding: 9px 15px;
-    border-radius: 13px;
-    border: 1px solid var(--border);
-    background: var(--panel);
-    backdrop-filter: blur(8px);
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--dim);
-  }
-  .stat b { color: #fff; font-size: 14px; margin-right: 5px; }
-
-  /* ---------------- Bölüm başlığı ---------------- */
-  .section-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-    margin: 26px 2px 14px;
-    flex-wrap: wrap;
-  }
-
-  .section-head h2 {
-    font-size: 13px;
-    letter-spacing: 2.2px;
-    text-transform: uppercase;
-    color: var(--dim);
-    font-weight: 800;
-  }
-
-  .section-head small { font-size: 11.5px; color: rgba(148, 163, 184, 0.7); }
-
-  /* ---------------- Oyun kartları ---------------- */
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-    gap: 18px;
-  }
-
-  .card {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    border-radius: 20px;
-    overflow: hidden;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    text-decoration: none;
-    color: inherit;
-    transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.22s, box-shadow 0.22s;
-    will-change: transform;
-  }
-
-  .card:hover, .card:focus-visible {
-    transform: translateY(-5px);
-    border-color: rgba(255, 255, 255, 0.28);
-    box-shadow: 0 22px 46px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
-    outline: none;
-  }
-
-  .card-art {
-    position: relative;
-    aspect-ratio: 16 / 9;
-    overflow: hidden;
-    background: linear-gradient(140deg, #1b1030, #0a0d18);
-  }
-
-  .card-art img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-
-  .card:hover .card-art img { transform: scale(1.045); }
-
-  .card-art::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(to top, rgba(8, 10, 18, 0.92) 2%, rgba(8, 10, 18, 0.15) 46%, transparent 70%);
-  }
-
-  .badges {
-    position: absolute;
-    top: 12px;
-    left: 12px;
-    right: 12px;
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    z-index: 2;
-  }
-
-  .badge {
-    font-size: 9.5px;
-    font-weight: 900;
-    letter-spacing: 0.8px;
-    padding: 5px 9px;
-    border-radius: 999px;
-    backdrop-filter: blur(6px);
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    background: rgba(0, 0, 0, 0.45);
-    color: #fff;
-  }
-  .badge.new { background: linear-gradient(96deg, var(--hot), #ff8a00); border-color: transparent; }
-  .badge.live { background: rgba(34, 197, 94, 0.9); border-color: transparent; color: #04140a; }
-  .badge.soon { background: rgba(148, 163, 184, 0.28); color: #e2e8f0; }
-
-  .card-body { padding: 15px 17px 17px; display: flex; flex-direction: column; gap: 7px; flex: 1; }
-
-  .card-body h3 {
-    font-size: 19px;
-    letter-spacing: -0.3px;
-    font-weight: 900;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .card-body p {
-    font-size: 12.5px;
-    line-height: 1.55;
-    color: var(--dim);
-  }
-
-  .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
-
-  .tag {
-    font-size: 9.5px;
-    font-weight: 800;
-    letter-spacing: 0.5px;
-    padding: 4px 8px;
-    border-radius: 7px;
-    color: #cbd5e1;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.09);
-  }
-
-  .play-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-top: 11px;
-    padding-top: 12px;
-    border-top: 1px solid rgba(255, 255, 255, 0.07);
-  }
-
-  .play-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 12.5px;
-    font-weight: 900;
-    letter-spacing: 0.3px;
-    padding: 10px 17px;
-    border-radius: 11px;
-    color: #fff;
-    background: linear-gradient(96deg, var(--hot), #ff7a00);
-    box-shadow: 0 8px 20px rgba(255, 69, 0, 0.28);
-  }
-
-  .card.cyan .play-btn { background: linear-gradient(96deg, #0891b2, var(--cyan)); box-shadow: 0 8px 20px rgba(0, 229, 255, 0.22); color: #04141a; }
-
-  .meta-line { font-size: 10.5px; color: rgba(148, 163, 184, 0.75); font-weight: 600; }
-
-  /* pasif kart */
-  .card.disabled {
-    opacity: 0.55;
-    pointer-events: none;
-  }
-  .card.disabled .play-btn { background: rgba(148, 163, 184, 0.25); box-shadow: none; color: #cbd5e1; }
-
-  footer {
-    margin-top: 42px;
-    padding-top: 20px;
-    border-top: 1px solid var(--border);
-    display: flex;
-    justify-content: space-between;
-    gap: 14px;
-    flex-wrap: wrap;
-    font-size: 11.5px;
-    color: rgba(148, 163, 184, 0.8);
-  }
-
-  footer a { color: var(--dim); text-decoration: none; border-bottom: 1px dotted rgba(148, 163, 184, 0.5); }
-  footer a:hover { color: #fff; }
-
-  @media (max-width: 520px) {
-    .grid { grid-template-columns: 1fr; }
-    .hero { padding-top: 22px; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    * { transition: none !important; animation: none !important; }
-  }
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .reveal{opacity:1;transform:none}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div class="brand">
-      <div class="brand-mark">🎮</div>
-      <div class="brand-text">
-        <strong>hamudenes9</strong>
-        <span>Oyun Portalı</span>
-      </div>
-    </div>
-    <nav class="top-links">
-      <a href="https://github.com/hamudenes9-debug" target="_blank" rel="noopener">GitHub</a>
-      <a href="https://github.com/hamudenes9-debug/Araba" target="_blank" rel="noopener">HOT DRİFT kaynak</a>
-    </nav>
-  </header>
 
-  <section class="hero">
-    <h1>Tarayıcıda oyna.<br /><em>Kurulum yok, bekleme yok.</em></h1>
-    <p>
-      Tüm oyunlar tek yerde. İndirme yok, hesap yok — tıkla ve oyna.
-      Masaüstünde klavye, telefonda dokunmatik.
+<!-- ============================== MENÜ ============================== -->
+<nav class="nav" id="nav">
+  <a class="logo" href="#top" aria-label="Ana sayfa">
+    <span class="logo-mark">HD</span>
+    <span class="logo-txt"><strong>HAMUDENES9</strong><span>Oyun Portalı</span></span>
+  </a>
+  <div class="nav-links">
+    <a href="#oyunlar">Oyunlar</a>
+    <a href="#ozellikler">Özellikler</a>
+    <a href="https://github.com/hamudenes9-debug" target="_blank" rel="noopener">GitHub</a>
+  </div>
+  <a class="nav-cta" href="https://hamudenes9-debug.github.io/Araba/HOT_DRIFT/">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+    OYNA
+  </a>
+</nav>
+
+<!-- ============================== HERO ============================== -->
+<header class="hero" id="top">
+  <div class="hero-bg" aria-hidden="true">
+    <img id="heroImg" src="hotdrift-hero.jpg" alt="" fetchpriority="high">
+  </div>
+  <div class="hero-grid" aria-hidden="true"></div>
+
+  <div class="wrap hero-inner">
+    <div class="eyebrow"><i></i> v1.12.0 · canlı</div>
+
+    <h1>
+      <span class="word">HOT DRİFT</span>
+      <span class="word word-2">15 ARAÇ · ONLINE</span>
+    </h1>
+
+    <p class="hero-lede">
+      Türkiye'nin sokak drifti. <b>15 lisanslı araç</b>, Cougar Circuit,
+      gece farları, korna, sohbet — ve arkadaşlarınla
+      <b>aynı pistte</b>. Kurulum yok, hesap yok.
     </p>
-    <div class="stats">
-      <div class="stat"><b id="stat-games">2</b>oyun</div>
-      <div class="stat"><b>15</b>3D araç</div>
-      <div class="stat"><b>%100</b>tarayıcı</div>
-      <div class="stat"><b>0</b>kurulum</div>
-    </div>
-  </section>
 
-  <div class="section-head">
-    <h2>Oyunlar</h2>
-    <small>Hepsi GitHub Pages üzerinde yayında</small>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="https://hamudenes9-debug.github.io/Araba/HOT_DRIFT/">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+        HEMEN OYNA
+      </a>
+      <a class="btn btn-ghost" href="#oyunlar">Tüm oyunlar</a>
+    </div>
+
+    <div class="hero-stats">
+      <div><b>15</b><span>Araç</span></div>
+      <div><b>3D</b><span>Motor</span></div>
+      <div><b>Online</b><span>Yarış</span></div>
+      <div><b>0</b><span>Kurulum</span></div>
+    </div>
   </div>
 
-  <main class="grid" id="games">
+  <div class="scroll-cue" aria-hidden="true"><span></span>Kaydır</div>
+</header>
+
+<!-- ============================== OYUNLAR ============================== -->
+<section class="wrap" id="oyunlar" style="padding-top:clamp(40px,6vw,72px)">
+  <div class="sec-head reveal">
+    <h2><em>Koleksiyon</em>Oyunlar</h2>
+    <p>Hepsi tarayıcıda çalışır. Masaüstünde klavye, telefonda dokunmatik.</p>
+  </div>
+
+  <div class="games">
     <!-- HOT DRİFT -->
-    <a class="card" href="https://hamudenes9-debug.github.io/Araba/HOT_DRIFT/" aria-label="HOT DRİFT oyununu aç">
+    <a class="card reveal" href="https://hamudenes9-debug.github.io/Araba/HOT_DRIFT/" data-tilt>
       <div class="card-art">
-        <img src="https://hamudenes9-debug.github.io/Araba/hotdrift.jpg" alt="HOT DRİFT — Nissan Skyline GT-R R34" loading="lazy" />
-        <div class="badges">
-          <span class="badge new">YENİ v1.12.0</span>
-          <span class="badge live">CANLI</span>
-        </div>
+        <img src="hotdrift-hero.jpg" alt="HOT DRİFT — Nissan Skyline GT-R R34" loading="lazy">
+      </div>
+      <div class="card-badges">
+        <span class="badge hot">Yeni</span>
+        <span class="badge live">Canlı</span>
       </div>
       <div class="card-body">
-        <h3>🔥 HOT DRİFT</h3>
-        <p>
-          3D drift yarışı. 15 lisanslı araç, Cougar Circuit, para &amp; mağaza,
-          online yarış, TAKIL modu, gündüz/gece, farlar ve korna.
+        <h3 class="card-title">🔥 HOT DRİFT</h3>
+        <p class="card-desc">
+          3D drift yarışı. 15 araç, para kazan, mağazadan yükselt,
+          gece-gündüz döngüsü, <b>online yarış</b> ve TAKIL modu.
         </p>
-        <div class="tags">
-          <span class="tag">3D</span>
-          <span class="tag">DRİFT</span>
-          <span class="tag">ONLINE</span>
-          <span class="tag">PC + MOBİL</span>
-        </div>
-        <div class="play-row">
-          <span class="play-btn">▶ OYNA</span>
-          <span class="meta-line">15 araç · online</span>
+        <div class="card-foot">
+          <div class="tags">
+            <span class="tag">3D</span><span class="tag">Drift</span>
+            <span class="tag">Online</span><span class="tag">Mobil</span>
+          </div>
+          <span class="play">
+            <svg viewBox="0 0 24 24" fill="currentColor" width="11" height="11" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+            OYNA
+          </span>
         </div>
       </div>
     </a>
 
     <!-- OSM GO -->
-    <a class="card cyan" href="https://hamudenes9-debug.github.io/Osmgo/" aria-label="OSM GO oyununu aç">
-      <div class="card-art" style="background: linear-gradient(140deg, #0b2530, #071018);">
-        <div class="badges">
-          <span class="badge live">CANLI</span>
-        </div>
-        <div style="position:absolute;inset:0;display:grid;place-items:center;font-size:64px;opacity:.9;">🔫</div>
+    <a class="card cyan reveal" href="https://hamudenes9-debug.github.io/Osmgo/" data-tilt>
+      <div class="card-art">
+        <div class="art-fill osm"></div>
+        <svg class="art-mark" viewBox="0 0 200 200" fill="none" aria-hidden="true">
+          <circle cx="100" cy="100" r="76" stroke="rgba(34,211,238,.30)" stroke-width="1.2"/>
+          <circle cx="100" cy="100" r="54" stroke="rgba(34,211,238,.55)" stroke-width="1.2"/>
+          <circle cx="100" cy="100" r="30" stroke="rgba(255,255,255,.85)" stroke-width="1.6"/>
+          <circle cx="100" cy="100" r="3.4" fill="#22d3ee"/>
+          <path d="M100 6v34M100 160v34M6 100h34M160 100h34" stroke="rgba(255,255,255,.75)" stroke-width="1.8"/>
+          <path d="M100 62v22M100 116v22M62 100h22M116 100h22" stroke="rgba(34,211,238,.9)" stroke-width="1.4"/>
+          <circle cx="100" cy="100" r="70" stroke="rgba(139,92,246,.45)" stroke-width="6" stroke-dasharray="4 26" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="card-badges">
+        <span class="badge live">Canlı</span>
       </div>
       <div class="card-body">
-        <h3>🎯 OSM GO</h3>
-        <p>
-          Tarayıcıda 3D silah koleksiyonu ve görüntüleyici. CS:GO tarzı modeller,
-          dokunarak döndür ve incele.
+        <h3 class="card-title">🎯 OSM GO</h3>
+        <p class="card-desc">
+          Tarayıcıda <b>çok oyunculu FPS</b>. Oda kur ya da kodla katıl;
+          sade haritada hayatta kalma mücadelesi.
         </p>
-        <div class="tags">
-          <span class="tag">3D</span>
-          <span class="tag">KOLEKSİYON</span>
-          <span class="tag">PC + MOBİL</span>
-        </div>
-        <div class="play-row">
-          <span class="play-btn">▶ AÇ</span>
-          <span class="meta-line">3D görüntüleyici</span>
+        <div class="card-foot">
+          <div class="tags">
+            <span class="tag">FPS</span><span class="tag">Online</span><span class="tag">3D</span>
+          </div>
+          <span class="play">
+            <svg viewBox="0 0 24 24" fill="currentColor" width="11" height="11" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+            OYNA
+          </span>
         </div>
       </div>
     </a>
+  </div>
 
-    <!-- YAKINDA -->
-    <div class="card disabled">
-      <div class="card-art" style="background: linear-gradient(140deg, #161022, #080a12);">
-        <div class="badges"><span class="badge soon">YAKINDA</span></div>
-        <div style="position:absolute;inset:0;display:grid;place-items:center;font-size:56px;opacity:.55;">🛠️</div>
-      </div>
+  <!-- yakında -->
+  <div class="games" style="grid-template-columns:1fr;margin-top:18px">
+    <div class="card soon reveal" aria-disabled="true">
       <div class="card-body">
-        <h3>🛠️ Sıradaki oyun</h3>
-        <p>Yeni oyunlar burada yayınlanacak. Yeni bir oyun eklendiğinde listede en üstte görünür.</p>
-        <div class="play-row">
-          <span class="play-btn">YAKINDA</span>
-          <span class="meta-line">yapım aşamasında</span>
-        </div>
+        <h3 class="card-title">🛠️ Sıradaki oyun</h3>
+        <p class="card-desc">Yeni oyunlar burada listelenecek. Şu an yapım aşamasında.</p>
       </div>
     </div>
-  </main>
+  </div>
+</section>
 
-  <footer>
-    <span>© <span id="year">2026</span> hamudenes9 — tüm oyunlar tarayıcıda çalışır.</span>
-    <span>HOT DRİFT · OSM GO · <a href="https://github.com/hamudenes9-debug" target="_blank" rel="noopener">kaynak kod</a></span>
-  </footer>
-</div>
+<!-- ============================== ÖZELLİKLER ============================== -->
+<section class="wrap" id="ozellikler">
+  <div class="features">
+    <div class="feat reveal">
+      <div class="feat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg></div>
+      <h3>Farlar</h3>
+      <p>F tuşu ya da düğme. Hava kararınca kendiliğinden yanar.</p>
+    </div>
+    <div class="feat reveal">
+      <div class="feat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3a9 9 0 100 18c1.7 0 2.5-1 2.5-2s-.9-1.7-.9-2.6c0-.9.7-1.6 1.7-1.6H17a4 4 0 004-4c0-4.4-4-7.8-9-7.8z"/><circle cx="7.5" cy="10.5" r="1.2" fill="currentColor"/><circle cx="11" cy="7" r="1.2" fill="currentColor"/></svg></div>
+      <h3>Renk</h3>
+      <p>15 aracın hepsi boyanabilir. 14 hazır renk + serbest seçici.</p>
+    </div>
+    <div class="feat reveal">
+      <div class="feat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg></div>
+      <h3>Korna</h3>
+      <p>H basılı tut. Karşı oyuncu da duyar, aracın üstünde görünür.</p>
+    </div>
+    <div class="feat reveal">
+      <div class="feat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 01-9 8.4 8.9 8.9 0 01-4-.9L3 21l1.9-4.4A8.4 8.4 0 0112 3.1a8.4 8.4 0 019 8.4z"/></svg></div>
+      <h3>Sohbet</h3>
+      <p>Haritanın yanında kalıcı panel. T ile yaz, Enter ile gönder.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== RENK BANDI ============================== -->
+<section class="wrap">
+  <div class="paint-band reveal">
+    <div>
+      <h2>Her araç,<br>her renk.</h2>
+      <p>
+        Gövde malzemesi 15 aracın tamamı için tek tek doğrulandı.
+        Dokulu boyalarda desen silinmez — R34'ün mavi şeritleri,
+        Veilside grafikleri yerinde kalır, sadece tonlanır.
+      </p>
+      <div class="swatches" aria-hidden="true">
+        <span class="sw" style="background:#881337"></span>
+        <span class="sw" style="background:#ef4444"></span>
+        <span class="sw" style="background:#f97316"></span>
+        <span class="sw" style="background:#eab308"></span>
+        <span class="sw" style="background:#22c55e"></span>
+        <span class="sw" style="background:#06b6d4"></span>
+        <span class="sw" style="background:#3b82f6"></span>
+        <span class="sw" style="background:#8b5cf6"></span>
+        <span class="sw" style="background:#ec4899"></span>
+        <span class="sw" style="background:#f8fafc"></span>
+      </div>
+    </div>
+    <div class="paint-shot">
+      <img src="features_preview.png" alt="Farklı araçların farklı renkleri ve gece farı" loading="lazy">
+    </div>
+  </div>
+</section>
+
+<!-- ============================== ALT BİLGİ ============================== -->
+<footer class="wrap foot">
+  <span>© <span id="yil">2026</span> HAMUDENES9 · tüm oyunlar tarayıcıda çalışır.</span>
+  <div class="foot-links">
+    <a href="https://github.com/hamudenes9-debug/Araba" target="_blank" rel="noopener">HOT DRİFT kaynak</a>
+    <a href="https://github.com/hamudenes9-debug" target="_blank" rel="noopener">GitHub</a>
+    <a href="#top">Başa dön ↑</a>
+  </div>
+</footer>
 
 <script>
-  // Yıl + oyun sayısı: elle güncellemeye gerek yok
-  document.getElementById("year").textContent = new Date().getFullYear();
-  const games = document.querySelectorAll("#games .card[href]");
-  document.getElementById("stat-games").textContent = String(games.length);
+(() => {
+  "use strict";
+  const reduce = typeof matchMedia === "function"
+    ? matchMedia("(prefers-reduced-motion: reduce)").matches
+    : false;
 
-  // Klavye ile gezinme: ok tuşlarıyla kartlar arasında dolaş
-  const cards = [...document.querySelectorAll("#games .card[href]")];
-  cards.forEach((card, i) => {
-    card.addEventListener("keydown", (e) => {
-      if (e.key !== "ArrowRight" && e.key !== "ArrowDown" && e.key !== "ArrowLeft" && e.key !== "ArrowUp") return;
-      e.preventDefault();
-      const next = (e.key === "ArrowRight" || e.key === "ArrowDown")
-        ? (i + 1) % cards.length
-        : (i - 1 + cards.length) % cards.length;
-      cards[next].focus();
+  /* --- yıl --- */
+  document.getElementById("yil").textContent = new Date().getFullYear();
+
+  /* --- menü: kaydırınca blur --- */
+  const nav = document.getElementById("nav");
+  const onScroll = () => nav.classList.toggle("stuck", scrollY > 40);
+  onScroll();
+  addEventListener("scroll", onScroll, { passive: true });
+
+  /* --- hero görselinde hafif paralaks --- */
+  const heroImg = document.getElementById("heroImg");
+  if (heroImg && !reduce) {
+    let raf = 0;
+    addEventListener("scroll", () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        const y = Math.min(scrollY, 900);
+        heroImg.style.transform = `translate3d(0,${y * 0.13}px,0) scale(${1 + y * 0.00012})`;
+        raf = 0;
+      });
+    }, { passive: true });
+  }
+
+  /* --- görününce açığa çıkarma --- */
+  const revealEls = [...document.querySelectorAll(".reveal")];
+  if ("IntersectionObserver" in window && !reduce) {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e, i) => {
+        if (!e.isIntersecting) return;
+        const el = e.target;
+        const delay = Math.min(i * 70, 280);
+        setTimeout(() => el.classList.add("in"), delay);
+        io.unobserve(el);
+      });
+    }, { threshold: 0.14, rootMargin: "0px 0px -8% 0px" });
+    revealEls.forEach((el) => io.observe(el));
+  } else {
+    revealEls.forEach((el) => el.classList.add("in"));
+  }
+
+  /* --- kartlarda imleci takip eden ışık --- */
+  document.querySelectorAll("[data-tilt]").forEach((card) => {
+    card.addEventListener("pointermove", (ev) => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty("--mx", `${((ev.clientX - r.left) / r.width) * 100}%`);
+      card.style.setProperty("--my", `${((ev.clientY - r.top) / r.height) * 100}%`);
     });
   });
+
+  /* --- klavye ile kartlar arasında gezinme --- */
+  const cards = [...document.querySelectorAll("a.card")];
+  cards.forEach((card, i) => {
+    card.addEventListener("keydown", (ev) => {
+      const keys = ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"];
+      if (!keys.includes(ev.key)) return;
+      ev.preventDefault();
+      const back = ev.key === "ArrowLeft" || ev.key === "ArrowUp";
+      cards[(i + (back ? cards.length - 1 : 1)) % cards.length].focus();
+    });
+  });
+})();
 </script>
 </body>
 </html>
