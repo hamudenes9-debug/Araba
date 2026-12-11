@@ -20,7 +20,9 @@
     "test:e2e": "node tests/e2e-online.test.mjs",
     "test:cruise": "node tests/e2e-cruise.test.mjs",
     "test:features": "node tests/features.test.mjs",
-    "test:social": "node tests/e2e-social.test.mjs"
+    "test:social": "node tests/e2e-social.test.mjs",
+    "deploy:home": "node scripts/deploy_home.mjs",
+    "deploy:home:dry": "node scripts/deploy_home.mjs --dry-run"
   },
   "dependencies": {
     "fflate": "^0.8.2",

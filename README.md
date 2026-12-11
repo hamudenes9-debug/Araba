@@ -55,6 +55,27 @@ el freni düğmesi bulunur. Sağ üstteki garaj düğmesiyle araç değiştirili
 
 ---
 
+## 🎮 Oyun Portalı (tüm oyunlar tek adreste)
+
+`portal/` klasörü, oyunların listelendiği açılış sayfasıdır. Koyu tema, oyun kartları,
+klavye gezinmesi ve mobil uyumludur; oyun sayısı ve yıl sayfada otomatik hesaplanır.
+
+| Adres | İçerik |
+| --- | --- |
+| `/Araba/` | Portal (şu an yayında) |
+| `/Araba/HOT_DRIFT/` | HOT DRİFT oyunu |
+| `/Osmgo/` | OSM GO |
+
+Kök adres (`https://hamudenes9-debug.github.io/`) için `Home` reposuna yayın gerekir:
+
+```bash
+npm run deploy:home          # Home reposuna portalı yayınla
+npm run deploy:home:dry      # sadece hazırla, push etme
+```
+
+Yeni oyun eklendiğinde `portal/index.html` içindeki `#games` bölümüne bir `<a class="card">`
+eklemek yeterli.
+
 ## 💡 Farlar · 🎨 Renk · 📣 Korna · 💬 Sohbet
 
 | Özellik | Nasıl çalışır |

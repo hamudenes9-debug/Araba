@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="color-scheme" content="dark" />
+<title>hamudenes9 — Oyun Portalı</title>
+<meta name="description" content="hamudenes9-debug oyun portalı: HOT DRİFT 3D drift oyunu ve OSM GO. Tek tıkla tarayıcıda oyna." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='50' font-size='48'%3E%F0%9F%8E%AE%3C/text%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg: #070912;
+    --panel: rgba(18, 22, 38, 0.72);
+    --panel-hi: rgba(30, 36, 58, 0.9);
+    --border: rgba(255, 255, 255, 0.1);
+    --text: #f1f5f9;
+    --dim: #94a3b8;
+    --hot: #ff4500;
+    --cyan: #00e5ff;
+    --purple: #a855f7;
+    --gold: #fbbf24;
+    --green: #22c55e;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at 12% 0%, rgba(255, 69, 0, 0.22), transparent 45%),
+      radial-gradient(circle at 88% 8%, rgba(0, 229, 255, 0.16), transparent 42%),
+      radial-gradient(circle at 50% 120%, rgba(168, 85, 247, 0.18), transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding: 0 18px 64px;
+  }
+
+  /* ince ızgara dokusu */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(circle at 50% 20%, #000 30%, transparent 78%);
+    z-index: 0;
+  }
+
+  .wrap { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; }
+
+  /* ---------------- Başlık ---------------- */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 26px 2px 8px;
+    flex-wrap: wrap;
+  }
+
+  .brand { display: flex; align-items: center; gap: 12px; }
+
+  .brand-mark {
+    width: 46px; height: 46px;
+    display: grid; place-items: center;
+    border-radius: 14px;
+    font-size: 23px;
+    background: linear-gradient(140deg, rgba(255, 69, 0, 0.9), rgba(168, 85, 247, 0.85));
+    box-shadow: 0 10px 26px rgba(255, 69, 0, 0.28);
+  }
+
+  .brand-text strong {
+    display: block;
+    font-size: 17px;
+    letter-spacing: 0.4px;
+  }
+  .brand-text span {
+    font-size: 11.5px;
+    color: var(--dim);
+    font-weight: 600;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+  }
+
+  .top-links { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .top-links a {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--dim);
+    text-decoration: none;
+    padding: 8px 13px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.035);
+    transition: 0.18s ease;
+  }
+  .top-links a:hover { color: #fff; border-color: rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.08); }
+
+  /* ---------------- Hero ---------------- */
+  .hero { padding: 34px 2px 30px; }
+
+  .hero h1 {
+    font-size: clamp(30px, 6vw, 52px);
+    line-height: 1.04;
+    letter-spacing: -1.2px;
+    font-weight: 900;
+    max-width: 760px;
+  }
+
+  .hero h1 em {
+    font-style: normal;
+    background: linear-gradient(96deg, var(--hot), var(--gold) 55%, var(--cyan));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .hero p {
+    margin-top: 14px;
+    max-width: 620px;
+    color: var(--dim);
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  .stats {
+    display: flex;
+    gap: 10px;
+    margin-top: 22px;
+    flex-wrap: wrap;
+  }
+
+  .stat {
+    padding: 9px 15px;
+    border-radius: 13px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    backdrop-filter: blur(8px);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--dim);
+  }
+  .stat b { color: #fff; font-size: 14px; margin-right: 5px; }
+
+  /* ---------------- Bölüm başlığı ---------------- */
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 26px 2px 14px;
+    flex-wrap: wrap;
+  }
+
+  .section-head h2 {
+    font-size: 13px;
+    letter-spacing: 2.2px;
+    text-transform: uppercase;
+    color: var(--dim);
+    font-weight: 800;
+  }
+
+  .section-head small { font-size: 11.5px; color: rgba(148, 163, 184, 0.7); }
+
+  /* ---------------- Oyun kartları ---------------- */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    gap: 18px;
+  }
+
+  .card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border-radius: 20px;
+    overflow: hidden;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    text-decoration: none;
+    color: inherit;
+    transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.22s, box-shadow 0.22s;
+    will-change: transform;
+  }
+
+  .card:hover, .card:focus-visible {
+    transform: translateY(-5px);
+    border-color: rgba(255, 255, 255, 0.28);
+    box-shadow: 0 22px 46px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+    outline: none;
+  }
+
+  .card-art {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: linear-gradient(140deg, #1b1030, #0a0d18);
+  }
+
+  .card-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .card:hover .card-art img { transform: scale(1.045); }
+
+  .card-art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(8, 10, 18, 0.92) 2%, rgba(8, 10, 18, 0.15) 46%, transparent 70%);
+  }
+
+  .badges {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    z-index: 2;
+  }
+
+  .badge {
+    font-size: 9.5px;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    padding: 5px 9px;
+    border-radius: 999px;
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(0, 0, 0, 0.45);
+    color: #fff;
+  }
+  .badge.new { background: linear-gradient(96deg, var(--hot), #ff8a00); border-color: transparent; }
+  .badge.live { background: rgba(34, 197, 94, 0.9); border-color: transparent; color: #04140a; }
+  .badge.soon { background: rgba(148, 163, 184, 0.28); color: #e2e8f0; }
+
+  .card-body { padding: 15px 17px 17px; display: flex; flex-direction: column; gap: 7px; flex: 1; }
+
+  .card-body h3 {
+    font-size: 19px;
+    letter-spacing: -0.3px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-body p {
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--dim);
+  }
+
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
+
+  .tag {
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    padding: 4px 8px;
+    border-radius: 7px;
+    color: #cbd5e1;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+  }
+
+  .play-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 11px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  .play-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    font-weight: 900;
+    letter-spacing: 0.3px;
+    padding: 10px 17px;
+    border-radius: 11px;
+    color: #fff;
+    background: linear-gradient(96deg, var(--hot), #ff7a00);
+    box-shadow: 0 8px 20px rgba(255, 69, 0, 0.28);
+  }
+
+  .card.cyan .play-btn { background: linear-gradient(96deg, #0891b2, var(--cyan)); box-shadow: 0 8px 20px rgba(0, 229, 255, 0.22); color: #04141a; }
+
+  .meta-line { font-size: 10.5px; color: rgba(148, 163, 184, 0.75); font-weight: 600; }
+
+  /* pasif kart */
+  .card.disabled {
+    opacity: 0.55;
+    pointer-events: none;
+  }
+  .card.disabled .play-btn { background: rgba(148, 163, 184, 0.25); box-shadow: none; color: #cbd5e1; }
+
+  footer {
+    margin-top: 42px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    color: rgba(148, 163, 184, 0.8);
+  }
+
+  footer a { color: var(--dim); text-decoration: none; border-bottom: 1px dotted rgba(148, 163, 184, 0.5); }
+  footer a:hover { color: #fff; }
+
+  @media (max-width: 520px) {
+    .grid { grid-template-columns: 1fr; }
+    .hero { padding-top: 22px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="brand-mark">🎮</div>
+      <div class="brand-text">
+        <strong>hamudenes9</strong>
+        <span>Oyun Portalı</span>
+      </div>
+    </div>
+    <nav class="top-links">
+      <a href="https://github.com/hamudenes9-debug" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/hamudenes9-debug/Araba" target="_blank" rel="noopener">HOT DRİFT kaynak</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <h1>Tarayıcıda oyna.<br /><em>Kurulum yok, bekleme yok.</em></h1>
+    <p>
+      Tüm oyunlar tek yerde. İndirme yok, hesap yok — tıkla ve oyna.
+      Masaüstünde klavye, telefonda dokunmatik.
+    </p>
+    <div class="stats">
+      <div class="stat"><b id="stat-games">2</b>oyun</div>
+      <div class="stat"><b>15</b>3D araç</div>
+      <div class="stat"><b>%100</b>tarayıcı</div>
+      <div class="stat"><b>0</b>kurulum</div>
+    </div>
+  </section>
+
+  <div class="section-head">
+    <h2>Oyunlar</h2>
+    <small>Hepsi GitHub Pages üzerinde yayında</small>
+  </div>
+
+  <main class="grid" id="games">
+    <!-- HOT DRİFT -->
+    <a class="card" href="https://hamudenes9-debug.github.io/Araba/HOT_DRIFT/" aria-label="HOT DRİFT oyununu aç">
+      <div class="card-art">
+        <img src="https://hamudenes9-debug.github.io/Araba/hotdrift.jpg" alt="HOT DRİFT — Nissan Skyline GT-R R34" loading="lazy" />
+        <div class="badges">
+          <span class="badge new">YENİ v1.12.0</span>
+          <span class="badge live">CANLI</span>
+        </div>
+      </div>
+      <div class="card-body">
+        <h3>🔥 HOT DRİFT</h3>
+        <p>
+          3D drift yarışı. 15 lisanslı araç, Cougar Circuit, para &amp; mağaza,
+          online yarış, TAKIL modu, gündüz/gece, farlar ve korna.
+        </p>
+        <div class="tags">
+          <span class="tag">3D</span>
+          <span class="tag">DRİFT</span>
+          <span class="tag">ONLINE</span>
+          <span class="tag">PC + MOBİL</span>
+        </div>
+        <div class="play-row">
+          <span class="play-btn">▶ OYNA</span>
+          <span class="meta-line">15 araç · online</span>
+        </div>
+      </div>
+    </a>
+
+    <!-- OSM GO -->
+    <a class="card cyan" href="https://hamudenes9-debug.github.io/Osmgo/" aria-label="OSM GO oyununu aç">
+      <div class="card-art" style="background: linear-gradient(140deg, #0b2530, #071018);">
+        <div class="badges">
+          <span class="badge live">CANLI</span>
+        </div>
+        <div style="position:absolute;inset:0;display:grid;place-items:center;font-size:64px;opacity:.9;">🔫</div>
+      </div>
+      <div class="card-body">
+        <h3>🎯 OSM GO</h3>
+        <p>
+          Tarayıcıda 3D silah koleksiyonu ve görüntüleyici. CS:GO tarzı modeller,
+          dokunarak döndür ve incele.
+        </p>
+        <div class="tags">
+          <span class="tag">3D</span>
+          <span class="tag">KOLEKSİYON</span>
+          <span class="tag">PC + MOBİL</span>
+        </div>
+        <div class="play-row">
+          <span class="play-btn">▶ AÇ</span>
+          <span class="meta-line">3D görüntüleyici</span>
+        </div>
+      </div>
+    </a>
+
+    <!-- YAKINDA -->
+    <div class="card disabled">
+      <div class="card-art" style="background: linear-gradient(140deg, #161022, #080a12);">
+        <div class="badges"><span class="badge soon">YAKINDA</span></div>
+        <div style="position:absolute;inset:0;display:grid;place-items:center;font-size:56px;opacity:.55;">🛠️</div>
+      </div>
+      <div class="card-body">
+        <h3>🛠️ Sıradaki oyun</h3>
+        <p>Yeni oyunlar burada yayınlanacak. Yeni bir oyun eklendiğinde listede en üstte görünür.</p>
+        <div class="play-row">
+          <span class="play-btn">YAKINDA</span>
+          <span class="meta-line">yapım aşamasında</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <span>© <span id="year">2026</span> hamudenes9 — tüm oyunlar tarayıcıda çalışır.</span>
+    <span>HOT DRİFT · OSM GO · <a href="https://github.com/hamudenes9-debug" target="_blank" rel="noopener">kaynak kod</a></span>
+  </footer>
+</div>
+
+<script>
+  // Yıl + oyun sayısı: elle güncellemeye gerek yok
+  document.getElementById("year").textContent = new Date().getFullYear();
+  const games = document.querySelectorAll("#games .card[href]");
+  document.getElementById("stat-games").textContent = String(games.length);
+
+  // Klavye ile gezinme: ok tuşlarıyla kartlar arasında dolaş
+  const cards = [...document.querySelectorAll("#games .card[href]")];
+  cards.forEach((card, i) => {
+    card.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowDown" && e.key !== "ArrowLeft" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      const next = (e.key === "ArrowRight" || e.key === "ArrowDown")
+        ? (i + 1) % cards.length
+        : (i - 1 + cards.length) % cards.length;
+      cards[next].focus();
+    });
+  });
+</script>
+</body>
+</html>
